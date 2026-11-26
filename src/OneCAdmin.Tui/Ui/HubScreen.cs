@@ -35,6 +35,7 @@ internal sealed class HubScreen
     {
         while (true)
         {
+            UiSize.Sync();
             _painter.Paint(Render());
             var input = Interactive.WaitInputOrResize(() => { _painter.Invalidate(); _painter.Paint(Render()); });
 

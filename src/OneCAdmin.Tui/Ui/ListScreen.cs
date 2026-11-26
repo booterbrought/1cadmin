@@ -71,6 +71,8 @@ internal abstract class ListScreen<T>
 
         while (true)
         {
+            // ресайз во время блокирующей загрузки: без этого кадр рисовался под старый размер
+            UiSize.Sync();
             var ordered = Ordered;
             Paint();
             var timeout = _statusUntil > 0 ? 1000 : -1;

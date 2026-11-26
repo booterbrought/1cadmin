@@ -235,8 +235,8 @@ internal sealed class SelectDialog<T> : Dialog
         }
         lines.Add("");
         lines.Add(Theme.Hint("ввод — фильтр · [↑↓] · [Enter] — выбрать · [Esc] — отмена"));
-        (int, int, int)? scroll = _visible.Count > _pageSize
-            ? (_visible.Count, _scroll, Math.Min(_visible.Count, _pageSize))
+        (int, int, int, int, int)? scroll = _visible.Count > _pageSize
+            ? (_visible.Count, _scroll, Math.Min(_visible.Count, _pageSize), 3, _pageSize)
             : null;
         return Box.Render(Title, lines, width, Theme.Border(Kind), scroll);
     }
@@ -476,7 +476,8 @@ internal sealed class PropertiesDialog : Dialog
         lines.Add("");
         lines.Add(Theme.Hint($"[↑↓] / [PgUp] [PgDn] — прокрутка ({(_rows.Count == 0 ? 0 : _scroll + 1)}–{Math.Min(_rows.Count, _scroll + PageSize)} из {_rows.Count}) · [Esc] — закрыть"));
         var visible = Math.Min(all.Count, PageSize);
-        return Box.Render(Title, lines, width, Theme.Border(Kind), (all.Count, _scroll, visible));
+        // рельса — ровно над окном контента, не по футеру: бегунок доходит до её конца
+        return Box.Render(Title, lines, width, Theme.Border(Kind), (all.Count, _scroll, visible, 0, PageSize));
     }
 
     public override bool HandleKey(InputEvent input)

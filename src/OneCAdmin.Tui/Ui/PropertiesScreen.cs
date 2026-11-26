@@ -52,6 +52,7 @@ internal sealed class PropertiesScreen
             return;
         while (true)
         {
+            UiSize.Sync();
             var rows = BuildRows();
             Paint(rows);
             var timeout = _status.Length > 0 && _statusUntil > 0 ? 4000 : -1;

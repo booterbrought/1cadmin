@@ -346,6 +346,14 @@ public class RenderingTests
     }
 
     [Fact]
+    public void Scroll_rail_thumb_reaches_track_end_at_full_scroll()
+    {
+        Assert.Equal(Theme.Header("█"), UiText.ScrollRailGlyph(30, 16, 14, 14, 13)); // доскроллили — бегунок в конце
+        Assert.Equal(Theme.Header("█"), UiText.ScrollRailGlyph(30, 0, 14, 14, 0));   // в начале — в начале
+        Assert.Equal(Theme.Faint("│"), UiText.ScrollRailGlyph(30, 0, 14, 14, 13));
+    }
+
+    [Fact]
     public void MapChar_treats_del_as_backspace()
     {
         Assert.Equal(ConsoleKey.Backspace, Interactive.MapChar('\x7f')); // многие терминалы шлют DEL

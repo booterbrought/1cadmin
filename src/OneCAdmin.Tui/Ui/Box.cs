@@ -10,7 +10,7 @@ internal static class Box
     /// вертикальный скроллбар (дорожка с бегунком), ширина рамки не меняется.
     /// </summary>
     public static List<string> Render(string title, IReadOnlyList<string> lines, int width, Rgb border,
-        (int Total, int Top, int Visible)? scrollbar = null)
+        (int Total, int Top, int Visible, int RailStart, int RailLines)? scrollbar = null)
     {
         width = Math.Max(20, width);
         var inner = width - 4;
@@ -32,14 +32,24 @@ internal static class Box
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
+            string glyph;
             if (!rail)
+                glyph = null!;
+            else
+            {
+                var info = scrollbar!.Value;
+                glyph = i >= info.RailStart && i < info.RailStart + info.RailLines
+                    ? UiText.ScrollRailGlyph(info.Total, info.Top, info.Visible, info.RailLines, i - info.RailStart)
+                    : " "; // вне прокручиваемой области колонка остаётся пустой
+            }
+
+            if (glyph is null)
             {
                 var content = AnsiText.PadRight(AnsiText.Trunc(line, inner), inner);
                 result.Add(Theme.Fg(border, "│") + " " + content + " " + Theme.Fg(border, "│"));
                 continue;
             }
             var withRail = AnsiText.PadRight(AnsiText.Trunc(line, inner - 2), inner - 2);
-            var glyph = UiText.ScrollRailGlyph(scrollbar.Value.Total, scrollbar.Value.Top, scrollbar.Value.Visible, lines.Count, i);
             result.Add(Theme.Fg(border, "│") + " " + withRail + " " + glyph + " " + Theme.Fg(border, "│"));
         }
         result.Add(Theme.Fg(border, "╰" + new string('─', width - 2) + "╯"));
