@@ -109,7 +109,8 @@ dotnet build
 dotnet run --project src/OneCAdmin.Tui
 ```
 
-Либо готовый одиночный exe (самодостаточный, .NET внутри, ~35 МБ):
+Либо готовый одиночный exe (самодостаточный, .NET внутри; IL-триммер в csproj
+сжимает его до ~12 МБ):
 
 ```bash
 dotnet publish src/OneCAdmin.Tui -c Release -r win-x64 --self-contained true \

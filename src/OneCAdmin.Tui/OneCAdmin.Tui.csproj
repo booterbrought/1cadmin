@@ -9,6 +9,10 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Публикация самодостаточным exe: IL-триммер уменьшает её с ~34 до ~12 МБ.
+         Влияет только на dotnet publish; конфиг сериализуется source-gen-контекстом
+         (см. ConfigStore), поэтому рефлексии для триммера в проекте нет. -->
+    <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
 
   <ItemGroup>
