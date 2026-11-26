@@ -345,6 +345,60 @@ public class RenderingTests
         Assert.Contains(Theme.Faint("[R — обновить"), Theme.Hint("[R — обновить")); // незакрытая скобка
     }
 
+    [Theory]
+    [InlineData(90)]
+    [InlineData(100)]
+    [InlineData(105)]
+    [InlineData(110)]
+    [InlineData(114)]
+    [InlineData(115)]
+    [InlineData(116)]
+    [InlineData(117)]
+    [InlineData(118)]
+    [InlineData(119)]
+    [InlineData(120)]
+    [InlineData(125)]
+    [InlineData(132)]
+    [InlineData(140)]
+    public void Sessions_table_fits_window_at_every_width(int windowWidth) => RunSessionsScrolled(windowWidth, 26);
+
+    private static void RunSessionsScrolled(int windowWidth, int height)
+    {
+        UiSize.Set(windowWidth, height);
+        try
+        {
+            var ctx = new ClusterContext(new ClusterConnection { Name = "DB1", AgentHost = "srv", AgentPort = 1540 },
+                new PlatformInstallation(new Version(8, 3, 17, 1549), @"C:\fake\bin"), null);
+            ctx.ClusterName = "DB1";
+            var items = Enumerable.Range(0, 70).Select(i => SessionInfo.FromRecord(new Dictionary<string, string>
+            {
+                ["session"] = $"00000000-0000-0000-0000-{i:000000000000}",
+                ["session-id"] = i.ToString(),
+                ["user-name"] = $"u{i:00}",
+                ["host"] = "ts1",
+                ["memory-total"] = "11000000",
+            })).ToList();
+            SessionsScreen screen = new FakeSessionList(ctx, items);
+
+            var t = typeof(ListScreen<SessionInfo>);
+            t.GetField("Items", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, items);
+            t.GetField("Selected", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, 69);
+
+            var frame = (string)t.GetMethod("RenderFrame", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(screen, null)!;
+            var lines = frame.Split('\n');
+
+            // ни одна строка кадра не шире окна — иначе painter обрежет её с «…»
+            Assert.All(lines, l => Assert.True(AnsiText.VisibleLength(l) <= UiSize.Width - 1,
+                $"ширина {windowWidth}: строка {AnsiText.VisibleLength(l)} > {UiSize.Width - 1}: [{AnsiText.Slice(l, 0, 200)}]"));
+            Assert.Contains("u69", lines[^3]); // выбранная (последняя) строка видна
+        }
+        finally
+        {
+            UiSize.Set(120, 30);
+        }
+    }
+
     [Fact]
     public void Scroll_rail_thumb_reaches_track_end_at_full_scroll()
     {

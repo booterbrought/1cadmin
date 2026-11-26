@@ -86,9 +86,10 @@ internal sealed class DataTable
 
     public string Render(int windowWidth)
     {
-        // под скроллбар (когда список прокручивается) отводим 3 колонки справа
+        // под скроллбар (когда список прокручивается) отводим 4 колонки справа:
+        // пробел + глиф + пробел + граница
         var scrollable = _rows.Count > _visibleCount;
-        var width = Math.Max(24, windowWidth - 1 - (scrollable ? 3 : 0));
+        var width = Math.Max(24, windowWidth - 1 - (scrollable ? 4 : 0));
         var n = _columns.Length;
         var widths = new int[n];
         for (var c = 0; c < n; c++)
