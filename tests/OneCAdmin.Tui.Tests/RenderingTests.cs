@@ -195,6 +195,35 @@ public class RenderingTests
         Assert.Equal(new[] { "aa bb", "cc" }, AnsiText.Wrap("aa bb cc", 5));
     }
 
+    [Fact]
+    public void Painter_erases_tail_when_frame_shrinks()
+    {
+        var stdout = new StringWriter();
+        var original = Console.Out;
+        Console.SetOut(stdout);
+        try
+        {
+            UiSize.Set(80, 20);
+            var painter = new ScreenPainter();
+            painter.Paint(string.Join("\n", Enumerable.Range(0, 19).Select(i => $"строка-{i}")));
+
+            stdout.GetStringBuilder().Clear();
+            painter.Paint("короткий кадр");
+            var emitted = stdout.ToString();
+
+            Assert.Contains("короткий кадр", emitted);
+            // строки за пределами нового кадра стёрты позиционированием + \x1b[K
+            Assert.Contains("\x1b[2;1H", emitted);
+            Assert.Contains("\x1b[K", emitted);
+            Assert.DoesNotContain("строка-1", emitted);
+        }
+        finally
+        {
+            Console.SetOut(original);
+            UiSize.Set(120, 30);
+        }
+    }
+
     private static InputEvent Key(ConsoleKey key) => new(InputKind.Key, key, '\0', 0, 0);
     private static InputEvent Text(char ch) => new(InputKind.Key, ConsoleKey.None, ch, 0, 0);
 

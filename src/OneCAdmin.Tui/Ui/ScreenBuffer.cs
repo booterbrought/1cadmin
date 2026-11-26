@@ -7,6 +7,16 @@ internal static class ScreenBuffer
 {
     public static void ShowCursor() => Console.Out.Write("\x1b[?25h");
 
+    /// <summary>
+    /// Альтернативный экранный буфер (как у vim/htop): без прокрутки и скроллбэка.
+    /// Пока приложение рисует в основном буфере, любое смещение вида (колесо мыши,
+    /// прокрутка) заставляет абсолютные координаты строк писать поверх старого
+    /// содержимого — появляются «призраки» прежних кадров. В alt-буфере скроллбэка
+    /// нет вовсе, а при выходе восстанавливается прежнее содержимое окна.
+    /// </summary>
+    public static void EnterAlternateScreen() => Console.Out.Write("\x1b[?1049h");
+    public static void LeaveAlternateScreen() => Console.Out.Write("\x1b[?1049l");
+
     /// <summary>Включает режим отслеживания мыши: VT-последовательности (Windows Terminal) + Win32-события (conhost).</summary>
     public static void EnableMouse()
     {

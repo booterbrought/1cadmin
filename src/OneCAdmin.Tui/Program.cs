@@ -39,6 +39,7 @@ internal static class Program
 
         // Весь интерфейс — собственный (таблицы + попапы), поэтому мышь и VT-ввод
         // включаются один раз на всё время работы.
+        ScreenBuffer.EnterAlternateScreen();
         ScreenBuffer.EnableMouse();
         UiSize.Sync();
         try
@@ -55,6 +56,7 @@ internal static class Program
         finally
         {
             ScreenBuffer.DisableMouse();
+            ScreenBuffer.LeaveAlternateScreen();
             ScreenBuffer.ShowCursor();
             Interactive.RestoreBaseMode();
         }
