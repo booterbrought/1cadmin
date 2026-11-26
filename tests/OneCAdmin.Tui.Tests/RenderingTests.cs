@@ -292,6 +292,63 @@ public class RenderingTests
     }
 
     [Fact]
+    public void MapChar_treats_del_as_backspace()
+    {
+        Assert.Equal(ConsoleKey.Backspace, Interactive.MapChar('\x7f')); // многие терминалы шлют DEL
+        Assert.Equal(ConsoleKey.Backspace, Interactive.MapChar('\b'));
+        Assert.Equal(ConsoleKey.Enter, Interactive.MapChar('\r'));
+    }
+
+    [Fact]
+    public void Properties_screen_applies_all_changes_in_one_batch()
+    {
+        var saved = new List<IReadOnlyDictionary<string, string>>();
+        var info = new Dictionary<string, string> { ["name"] = "\"Локальный\"", ["expiration-timeout"] = "60" };
+        var screen = new PropertiesScreen("Кластер", Specs.Cluster, () => info, changes => saved.Add(changes));
+        var t = screen.GetType();
+
+        t.GetField("_info", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, info);
+        var pending = new Dictionary<string, string> { ["name"] = "Прод", ["expiration-timeout"] = "120" };
+        t.GetField("_pending", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, pending);
+
+        var ok = (bool)t.GetMethod("ApplyBatch", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(screen, [new Dictionary<string, string>(pending)])!;
+
+        Assert.True(ok);
+        Assert.Single(saved);
+        Assert.Equal("Прод", saved[0]["name"]);           // все правки ушли одной командой
+        Assert.Equal("120", saved[0]["expiration-timeout"]);
+        Assert.Empty((IReadOnlyDictionary<string, string>)t.GetField("_pending",
+            BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(screen)!);
+    }
+
+    [Fact]
+    public void Properties_screen_marks_pending_rows_without_cursor_symbol()
+    {
+        UiSize.Set(120, 40);
+        try
+        {
+            var info = new Dictionary<string, string> { ["name"] = "\"Локальный\"", ["host"] = "db1" };
+            var screen = new PropertiesScreen("Кластер", Specs.Cluster, () => info, _ => { });
+            var t = screen.GetType();
+            t.GetField("_info", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, info);
+            t.GetField("_pending", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen,
+                new Dictionary<string, string> { ["name"] = "Прод" });
+
+            var frame = (string)t.GetMethod("RenderFrame", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(screen, [null])!;
+
+            Assert.Contains("•", frame);            // маркер несохранённой правки
+            Assert.Contains("Прод", frame);          // новое значение показывается сразу
+            Assert.DoesNotContain("❯", frame);       // курсорный символ убран, выделение — цветом
+        }
+        finally
+        {
+            UiSize.Set(120, 30);
+        }
+    }
+
+    [Fact]
     public void Painter_erases_tail_when_frame_shrinks()
     {
         var stdout = new StringWriter();

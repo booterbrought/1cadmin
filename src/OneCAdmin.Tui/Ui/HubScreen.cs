@@ -108,7 +108,6 @@ internal sealed class HubScreen
     private void EditCluster() =>
         new PropertiesScreen($"Кластер {_ctx.ClusterName}", Specs.Cluster,
             () => _ctx.Provider.GetClusterInfoAsync(_ctx.ClusterId).GetAwaiter().GetResult().Raw,
-            (key, value) => _ctx.Provider.UpdateClusterAsync(_ctx.ClusterId,
-                new Dictionary<string, string> { [key] = value }).GetAwaiter().GetResult())
+            changes => _ctx.Provider.UpdateClusterAsync(_ctx.ClusterId, changes).GetAwaiter().GetResult())
             .Run();
 }

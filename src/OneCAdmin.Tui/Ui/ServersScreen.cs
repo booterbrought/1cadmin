@@ -62,7 +62,7 @@ internal sealed class ServersScreen : ListScreen<EntityInfo>
     {
         new PropertiesScreen($"Сервер {server.Name}", Specs.Server,
             () => _ctx.Provider.GetServerInfoAsync(_ctx.ClusterId, server.Id).GetAwaiter().GetResult().Raw,
-            (key, value) => _ctx.Provider.UpdateServerAsync(_ctx.ClusterId, server.Id, new Dictionary<string, string> { [key] = value }).GetAwaiter().GetResult())
+            changes => _ctx.Provider.UpdateServerAsync(_ctx.ClusterId, server.Id, changes).GetAwaiter().GetResult())
             .Run();
         Painter.Invalidate();
         Reload(quiet: true);

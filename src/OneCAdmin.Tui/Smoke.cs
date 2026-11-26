@@ -76,13 +76,13 @@ internal static class Smoke
 
             Emit("cluster_properties", () => new PropertiesScreen($"Кластер {ctx.ClusterName}", Specs.Cluster,
                 () => ctx.Provider.GetClusterInfoAsync(ctx.ClusterId).GetAwaiter().GetResult().Raw,
-                (_, _) => { }).LoadFrame());
+                _ => { }).LoadFrame());
 
             var server = ctx.Provider.ListServersAsync(ctx.ClusterId).GetAwaiter().GetResult().FirstOrDefault();
             if (server is not null)
                 Emit("server_properties", () => new PropertiesScreen($"Сервер {server.Name}", Specs.Server,
                     () => ctx.Provider.GetServerInfoAsync(ctx.ClusterId, server.Id).GetAwaiter().GetResult().Raw,
-                    (_, _) => { }).LoadFrame());
+                    _ => { }).LoadFrame());
 
             ctx.Provider.Dispose();
         }

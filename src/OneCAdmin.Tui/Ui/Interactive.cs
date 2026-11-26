@@ -209,11 +209,12 @@ internal static class Interactive
     private static string ShowChar(char ch) =>
         ch == '\0' ? "" : ch == '\r' ? "CR" : ch == '\n' ? "LF" : ch == '\x1b' ? "ESC" : $"\u2018{ch}\u2019 U+{((int)ch):X4}";
 
-    /// <summary>Восстановление клавиши по символу для VT-ввода (коды ConsoleKey совпадают с ASCII).</summary>
-    private static ConsoleKey MapChar(char ch) => ch switch
+    /// <summary>Восстановление клавиши по символу для VT-ввода (коды ConsoleKey совпадают с ASCII).
+    /// \b и \x7f — Backspace: многие терминалы шлют его как DEL (\x7f).</summary>
+    internal static ConsoleKey MapChar(char ch) => ch switch
     {
         '\r' or '\n' => ConsoleKey.Enter,
-        '\b' => ConsoleKey.Backspace,
+        '\b' or '\x7f' => ConsoleKey.Backspace,
         '\t' => ConsoleKey.Tab,
         ' ' => ConsoleKey.Spacebar,
         >= 'a' and <= 'z' => (ConsoleKey)('A' + (ch - 'a')),

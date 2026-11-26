@@ -90,8 +90,7 @@ internal class InfobasesScreen : ListScreen<InfobaseInfo>
         }
 
         editor = new PropertiesScreen($"База {infobase.Name}", Specs.Infobase, Load,
-            (key, value) => _ctx.Provider.UpdateInfobaseAsync(_ctx.ClusterId, infobase.Id,
-                new Dictionary<string, string> { [key] = value }).GetAwaiter().GetResult());
+            changes => _ctx.Provider.UpdateInfobaseAsync(_ctx.ClusterId, infobase.Id, changes).GetAwaiter().GetResult());
         editor.Run();
         Painter.Invalidate();
         Reload(quiet: true);

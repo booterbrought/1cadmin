@@ -12,7 +12,7 @@ internal sealed class PropertiesScreen
     public sealed record Spec(string Key, string Label, bool Editable = false,
         (string Value, string Label)[]? Choices = null, bool Secret = false, bool Numeric = false);
 
-    private sealed record Row(Spec? Spec, string Key, string Label, string Value, bool Editable);
+    private sealed record Row(Spec? Spec, string Key, string Label, string Value, bool Editable, bool Dirty = false);
 
     private static readonly DataTable.Column[] Columns =
     [
@@ -24,10 +24,13 @@ internal sealed class PropertiesScreen
     private readonly string _title;
     private readonly IReadOnlyList<Spec> _specs;
     private readonly Func<IReadOnlyDictionary<string, string>> _load;
-    private readonly Action<string, string> _save;
-    private readonly bool _confirmEach;
+    private readonly Action<IReadOnlyDictionary<string, string>> _save;
     private readonly ScreenPainter _painter = new();
     private IReadOnlyDictionary<string, string> _info = new Dictionary<string, string>();
+
+    /// <summary>Изменённые, но ещё не применённые значения: применяются все разом по S.</summary>
+    private readonly Dictionary<string, string> _pending = new();
+
     private DataTable? _table;
     private int _selected;
     private int _scroll;
@@ -35,13 +38,12 @@ internal sealed class PropertiesScreen
     private long _statusUntil;
 
     public PropertiesScreen(string title, IReadOnlyList<Spec> specs,
-        Func<IReadOnlyDictionary<string, string>> load, Action<string, string> save, bool confirmEach = true)
+        Func<IReadOnlyDictionary<string, string>> load, Action<IReadOnlyDictionary<string, string>> save)
     {
         _title = title;
         _specs = specs;
         _load = load;
         _save = save;
-        _confirmEach = confirmEach;
     }
 
     public void Run()
@@ -93,10 +95,15 @@ internal sealed class PropertiesScreen
                     if (rows[_selected].Editable)
                         Edit(rows[_selected]);
                     break;
+                case ConsoleKey.S when _pending.Count > 0:
+                    ApplyPending();
+                    break;
                 case ConsoleKey.Escape:
                 case ConsoleKey.Backspace:
                 case ConsoleKey.LeftArrow:
-                    return;
+                    if (ConfirmExit())
+                        return;
+                    break;
             }
         }
     }
@@ -132,10 +139,11 @@ internal sealed class PropertiesScreen
         {
             if (!_info.TryGetValue(spec.Key, out var value))
                 continue;
-            // rac отдаёт текстовые значения в кавычках («"Имя базы"»): показываем и редактируем без них
-            if (spec.Choices is null && !spec.Numeric)
-                value = OneCAdmin.Core.Rac.RacOutputParser.Unquote(value);
-            rows.Add(new Row(spec, spec.Key, spec.Label, value, spec.Editable));
+            // несохранённая правка показывается вместо значения rac
+            if (_pending.TryGetValue(spec.Key, out var pending))
+                rows.Add(new Row(spec, spec.Key, spec.Label, pending, spec.Editable, Dirty: true));
+            else
+                rows.Add(new Row(spec, spec.Key, spec.Label, DisplayValue(spec, value), spec.Editable));
             used.Add(spec.Key);
         }
         foreach (var (key, value) in _info)
@@ -146,6 +154,10 @@ internal sealed class PropertiesScreen
         }
         return rows;
     }
+
+    /// <summary>Значения rac в кавычках («"Имя"») — для показа и правки снимаем их.</summary>
+    private static string DisplayValue(Spec? spec, string value) =>
+        spec is null || spec.Choices is not null || spec.Numeric ? value : RacOutputParser.Unquote(value);
 
     private string RenderFrame(List<Row>? rows = null)
     {
@@ -163,16 +175,16 @@ internal sealed class PropertiesScreen
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
-            data.Add(
-            [
-                i == _selected ? "❯" : (row.Editable ? "✎" : " "),
-                row.Label,
-                string.IsNullOrEmpty(row.Value) ? "—" : row.Value,
-            ]);
+            // ❯ не рисуем — выбранная строка выделяется цветом, а маркер съедал карандашик
+            var marker = row.Dirty ? "•" : row.Editable ? "✎" : " ";
+            var value = string.IsNullOrEmpty(row.Value) ? "—"
+                : row.Dirty ? Theme.Header(row.Value) : row.Value;
+            data.Add([marker, row.Label, value]);
         }
 
-        var title = Theme.Header(_title) + Theme.Faint("  — свойства  (✎ — можно менять)");
-        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Faint("↑↓ — выбор · Enter — изменить (только ✎) · Esc — назад"))
+        var title = Theme.Header(_title) + Theme.Faint("  — свойства  (✎ — менять · • — не сохранено)");
+        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Faint("↑↓ — выбор · Enter — изменить · Esc — назад"))
+                   + (_pending.Count > 0 ? Theme.Header($" · S — применить ({_pending.Count})") : "")
                    + "  " + Theme.Faint($"{Math.Min(_selected + 1, rows.Count)}/{rows.Count}");
         var table = new DataTable(title, Columns, data, hint, _selected, _scroll, maxRows, null, false);
         _table = table;
@@ -220,35 +232,80 @@ internal sealed class PropertiesScreen
             newValue = input.Result;
         }
 
-        if (newValue is null || newValue == row.Value)
+        if (newValue is null)
             return;
         if (row.Spec.Numeric && newValue.Length == 0)
             newValue = "0";
 
-        if (_confirmEach)
-        {
-            var confirm = new ConfirmDialog($"Изменить «{row.Label}»?",
-                $"Было:    {UiText.ValueOrDash(row.Value)}\nСтанет:  {newValue}",
-                DialogKind.Question, "Изменить", "Отмена");
-            Show(confirm);
-            if (!confirm.Result)
-                return;
-        }
+        // правка вернула исходное значение — снимаем из несохранённых
+        if (newValue == OriginalValue(row))
+            _pending.Remove(row.Key);
+        else
+            _pending[row.Key] = newValue;
+        _status = $"• не сохранено: {row.Label}";
+        _statusUntil = Environment.TickCount64 + 4000;
+    }
 
+    private string OriginalValue(Row row) =>
+        DisplayValue(row.Spec, _info.TryGetValue(row.Key, out var value) ? value : "");
+
+    /// <summary>Подтверждает сводку и применяет все накопленные изменения одной командой rac.</summary>
+    private bool ApplyPending()
+    {
+        var summary = string.Join("\n", _pending.Select(p =>
+            $"{Label(p.Key)}:  {UiText.ValueOrDash(OriginalValueByKey(p.Key))} → {p.Value}"));
+        var confirm = new ConfirmDialog($"Применить изменения ({_pending.Count})?", summary,
+            DialogKind.Question, "Применить", "Отмена");
+        Show(confirm);
+        if (!confirm.Result)
+            return false;
+        return ApplyBatch(new Dictionary<string, string>(_pending));
+    }
+
+    private bool ApplyBatch(IReadOnlyDictionary<string, string> changes)
+    {
         try
         {
-            _save(row.Key, newValue);
-            _status = $"✓ {row.Label}: {newValue}";
+            _save(changes);
+            _pending.Clear();
+            Reload();
+            _status = $"✓ применено: {changes.Count}";
             _statusUntil = Environment.TickCount64 + 4000;
-            if (!Reload())
-                return;
+            return true;
         }
         catch (RacException ex)
         {
             _status = "";
             Show(new MessageDialog("Не удалось сохранить", UiText.Explain(ex), DialogKind.Danger));
+            return false;
         }
     }
+
+    /// <summary>true — можно выходить; при несохранённых правках спрашивает, что с ними делать.</summary>
+    private bool ConfirmExit()
+    {
+        if (_pending.Count == 0)
+            return true;
+        var exit = new SelectDialog<string>("Несохранённые изменения",
+            $"Изменено параметров: {_pending.Count}. Применить их перед выходом?",
+            [
+                new SelectDialog<string>.Item("apply", "Применить и выйти"),
+                new SelectDialog<string>.Item("discard", "Выйти без сохранения"),
+                new SelectDialog<string>.Item("stay", "Остаться в редакторе"),
+            ]);
+        Show(exit);
+        return exit.Result switch
+        {
+            "apply" => ApplyPending(),
+            "discard" => true,
+            _ => false,
+        };
+    }
+
+    private string Label(string key) => _specs.FirstOrDefault(s => s.Key == key)?.Label ?? key;
+
+    private string OriginalValueByKey(string key) =>
+        DisplayValue(_specs.FirstOrDefault(s => s.Key == key), _info.GetValueOrDefault(key, ""));
 
     private static string? ValidateNumber(string value) =>
         value.Length == 0 || long.TryParse(value, out _) ? null : "Должно быть целое число";

@@ -158,7 +158,7 @@ public class PreviewTests
             ["permission-code"] = "",
             ["denied-message"] = "",
         };
-        var propertiesScreen = new PropertiesScreen("База Retail_23", Specs.Infobase, () => info, (_, _) => { });
+        var propertiesScreen = new PropertiesScreen("База Retail_23", Specs.Infobase, () => info, _ => { });
         typeof(PropertiesScreen).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(propertiesScreen, null);
         var properties = propertiesScreen.Frame();
