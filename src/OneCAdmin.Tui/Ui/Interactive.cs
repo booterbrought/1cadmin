@@ -210,7 +210,9 @@ internal static class Interactive
         ch == '\0' ? "" : ch == '\r' ? "CR" : ch == '\n' ? "LF" : ch == '\x1b' ? "ESC" : $"\u2018{ch}\u2019 U+{((int)ch):X4}";
 
     /// <summary>Восстановление клавиши по символу для VT-ввода (коды ConsoleKey совпадают с ASCII).
-    /// \b и \x7f — Backspace: многие терминалы шлют его как DEL (\x7f).</summary>
+    /// \b и \x7f — Backspace: многие терминалы шлют его как DEL (\x7f). Русская раскладка
+    /// транслируется по физическому расположению (ЙЦУКЕН → QWERTY), чтобы хоткеи работали
+    /// в обеих раскладках; сам символ при этом не меняется — текст вводится как набран.</summary>
     internal static ConsoleKey MapChar(char ch) => ch switch
     {
         '\r' or '\n' => ConsoleKey.Enter,
@@ -220,6 +222,20 @@ internal static class Interactive
         >= 'a' and <= 'z' => (ConsoleKey)('A' + (ch - 'a')),
         >= 'A' and <= 'Z' => (ConsoleKey)ch,
         >= '0' and <= '9' => (ConsoleKey)(48 + (ch - '0')), // ConsoleKey.D0 == 48
+        >= 'а' and <= 'я' or >= 'А' and <= 'Я' => MapLayout(char.ToLowerInvariant(ch)),
+        _ => ConsoleKey.None,
+    };
+
+    private static ConsoleKey MapLayout(char lower) => lower switch
+    {
+        'й' => ConsoleKey.Q, 'ц' => ConsoleKey.W, 'у' => ConsoleKey.E, 'к' => ConsoleKey.R,
+        'е' => ConsoleKey.T, 'н' => ConsoleKey.Y, 'г' => ConsoleKey.U, 'ш' => ConsoleKey.I,
+        'щ' => ConsoleKey.O, 'з' => ConsoleKey.P,
+        'ф' => ConsoleKey.A, 'ы' => ConsoleKey.S, 'в' => ConsoleKey.D, 'а' => ConsoleKey.F,
+        'п' => ConsoleKey.G, 'р' => ConsoleKey.H, 'о' => ConsoleKey.J, 'л' => ConsoleKey.K,
+        'д' => ConsoleKey.L,
+        'я' => ConsoleKey.Z, 'ч' => ConsoleKey.X, 'с' => ConsoleKey.C, 'м' => ConsoleKey.V,
+        'и' => ConsoleKey.B, 'т' => ConsoleKey.N, 'ь' => ConsoleKey.M,
         _ => ConsoleKey.None,
     };
 
@@ -268,7 +284,9 @@ internal static class Interactive
         }
 
         var key = Console.ReadKey(intercept: true);
-        return new InputEvent(InputKind.Key, key.Key, key.KeyChar, 0, 0);
+        // русская раскладка: у букв не бывает виртуального кода — восстанавливаем хоткей по символу
+        var consoleKey = key.Key == ConsoleKey.None ? MapChar(key.KeyChar) : key.Key;
+        return new InputEvent(InputKind.Key, consoleKey, key.KeyChar, 0, 0);
     }
 
     private static bool TryReadMouseEvent(out InputEvent ev)

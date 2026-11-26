@@ -73,7 +73,17 @@ internal sealed class ProcessesScreen : ListScreen<ProcessInfo>
         try
         {
             var info = _ctx.Provider.GetProcessInfoAsync(_ctx.ClusterId, process.Id).GetAwaiter().GetResult();
-            var rows = info.Raw.Select(kv => (ProcessLabels.TryGetValue(kv.Key, out var label) ? label : kv.Key, UiText.ValueOrDash(kv.Value))).ToList();
+            var rows = new List<PropertiesDialog.Row> { PropertiesDialog.Row.Section("Процесс") };
+            AddKnown(rows, info.Raw, "process", "host", "port", "pid", "is-enable", "running", "started-at", "use");
+            rows.Add(PropertiesDialog.Row.Section("Нагрузка и память"));
+            AddKnown(rows, info.Raw, "connections", "available-perfomance", "capacity", "memory-size", "memory-excess-time", "selection-size", "avg-call-time", "avg-db-call-time");
+            UiText.AppendExtraFields(rows, info.Raw,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "process", "host", "port", "pid", "is-enable", "running", "started-at", "use",
+                    "connections", "available-perfomance", "capacity", "memory-size", "memory-excess-time",
+                    "selection-size", "avg-call-time", "avg-db-call-time",
+                });
             Show(new PropertiesDialog($"Рабочий процесс {process.Host}:{process.Port} (pid {process.Pid})", rows));
         }
         catch (RacException ex)
@@ -82,23 +92,10 @@ internal sealed class ProcessesScreen : ListScreen<ProcessInfo>
         }
     }
 
-    private static readonly Dictionary<string, string> ProcessLabels = new()
+    private static void AddKnown(List<PropertiesDialog.Row> rows, IReadOnlyDictionary<string, string> raw, params string[] keys)
     {
-        ["process"] = "Идентификатор",
-        ["host"] = "Хост",
-        ["port"] = "Порт",
-        ["pid"] = "PID",
-        ["is-enable"] = "Включён",
-        ["running"] = "Работает",
-        ["started-at"] = "Запущен",
-        ["use"] = "Использование",
-        ["available-perfomance"] = "Доступная производительность, %",
-        ["capacity"] = "Вместимость",
-        ["connections"] = "Соединений",
-        ["memory-size"] = "Память, байт",
-        ["memory-excess-time"] = "Время превышения памяти",
-        ["selection-size"] = "Размер выборки, байт",
-        ["avg-call-time"] = "Среднее время вызова",
-        ["avg-db-call-time"] = "Среднее время вызова СУБД",
-    };
+        foreach (var key in keys)
+            if (raw.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value))
+                rows.Add(PropertiesDialog.Row.Field(UiText.KnownLabel(key), UiText.FormatField(key, value)));
+    }
 }

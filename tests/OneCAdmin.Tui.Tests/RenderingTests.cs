@@ -310,6 +310,37 @@ public class RenderingTests
         Assert.Equal(ConsoleKey.Enter, Interactive.MapChar('\r'));
     }
 
+    /// <summary>Русская раскладка: хоткеи работают по физическому расположению клавиш.</summary>
+    [Fact]
+    public void MapChar_maps_russian_layout_to_qwerty_keys()
+    {
+        Assert.Equal(ConsoleKey.R, Interactive.MapChar('к'));
+        Assert.Equal(ConsoleKey.R, Interactive.MapChar('К'));
+        Assert.Equal(ConsoleKey.D, Interactive.MapChar('в'));
+        Assert.Equal(ConsoleKey.S, Interactive.MapChar('ы'));
+        Assert.Equal(ConsoleKey.M, Interactive.MapChar('ь'));
+        Assert.Equal(ConsoleKey.Q, Interactive.MapChar('й'));
+        Assert.Equal(ConsoleKey.None, Interactive.MapChar('ё')); // вне хоткеев — остаётся текстом
+    }
+
+    [Fact]
+    public void Properties_dialog_renders_sections_and_fields()
+    {
+        var dialog = new PropertiesDialog("Блокировка",
+        [
+            PropertiesDialog.Row.Section("Блокировка"),
+            PropertiesDialog.Row.Field("База / описание", "Retail_23"),
+            PropertiesDialog.Row.Field("Соединение", "5cf4ae24-7b11"),
+            PropertiesDialog.Row.Section("Прочее"),
+            PropertiesDialog.Row.Field("channel", "1"),
+        ]);
+
+        var text = string.Join("\n", dialog.Render(80));
+        Assert.Contains("Retail_23", text);
+        Assert.Contains(Theme.Header("Прочее"), text);
+        Assert.Contains("channel", text);
+    }
+
     [Fact]
     public void Properties_screen_applies_all_changes_in_one_batch()
     {

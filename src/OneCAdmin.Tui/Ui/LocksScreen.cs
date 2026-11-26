@@ -18,16 +18,6 @@ internal class LocksScreen : ListScreen<EntityInfo>
         new("Установлена", 11),
     ];
 
-    private static readonly (string Key, string Label)[] LockLabels =
-    [
-        ("object", "Объект"),
-        ("infobase", "Информационная база"),
-        ("connection", "Соединение"),
-        ("session", "Сеанс"),
-        ("locked", "Установлена"),
-        ("descr", "Описание"),
-    ];
-
     private readonly ClusterContext _ctx;
 
     public LocksScreen(ClusterContext ctx) => _ctx = ctx;
@@ -63,10 +53,9 @@ internal class LocksScreen : ListScreen<EntityInfo>
     ];
 
     /// <summary>
-    /// Главное в строке — описание блокировки: в 8.3.24+ rac в lock list не отдаёт
+    /// <summary>Главное в строке — описание блокировки: в 8.3.24+ rac в lock list не отдаёт
     /// объект и пишет описание вида «Соединение(retail23,db1,…)». Для старых версий —
-    /// имя базы по object, иначе служебная блокировка.
-    /// </summary>
+    /// имя базы по object, иначе служебная блокировка.</summary>
     private string MainText(EntityInfo l)
     {
         var descr = RacOutputParser.Unquote(l.Get("descr"));
@@ -74,12 +63,6 @@ internal class LocksScreen : ListScreen<EntityInfo>
             return descr;
         return UiText.ShortGuid(l.Get("object")) == "—" ? "(служебная)" : _ctx.InfobaseName(l.Get("object"));
     }
-
-    /// <summary>object в подробностях: настоящий GUID или «—» (8.3.24+ отдаёт нулевой GUID).</summary>
-    private static string ObjectValue(string key, EntityInfo item) =>
-        key == "object" && UiText.ShortGuid(item.Get("object")) != "—"
-            ? RacOutputParser.Unquote(item.Get("object"))
-            : UiText.ValueOrDash(key == "object" ? "" : item.Get(key));
 
     protected override object? SortKey(EntityInfo l, int column) => column switch
     {
@@ -92,13 +75,21 @@ internal class LocksScreen : ListScreen<EntityInfo>
 
     protected override void OnEnter(EntityInfo item)
     {
-        var rows = LockLabels
-            .Where(pair => item.Raw.ContainsKey(pair.Key))
-            .Select(pair => (pair.Label, ObjectValue(pair.Key, item)))
-            .ToList();
-        foreach (var (key, value) in item.Raw.Where(kv => LockLabels.All(pair => pair.Key != kv.Key)))
-            rows.Add((key, UiText.ValueOrDash(value)));
+        var rows = new List<PropertiesDialog.Row> { PropertiesDialog.Row.Section("Блокировка") };
+        Add(rows, "База / описание", MainText(item));
+        Add(rows, "Соединение", UiText.ValueOrDash(item.Get("connection")));
+        Add(rows, "Сеанс", UiText.ValueOrDash(item.Get("session")));
+        Add(rows, "Установлена", UiText.FormatTime(item.Get("locked")));
+        Add(rows, "Описание", RacOutputParser.Unquote(item.Get("descr")));
+        UiText.AppendExtraFields(rows, item.Raw,
+            new HashSet<string>(StringComparer.Ordinal) { "connection", "session", "locked", "descr", "object", "infobase" });
         Show(new PropertiesDialog("Блокировка", rows));
+    }
+
+    private static void Add(List<PropertiesDialog.Row> rows, string label, string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+            rows.Add(PropertiesDialog.Row.Field(label, value));
     }
 
     protected override void OnKey(InputEvent input, EntityInfo? current)

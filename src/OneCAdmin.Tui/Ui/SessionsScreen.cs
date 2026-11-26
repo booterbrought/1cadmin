@@ -33,7 +33,7 @@ internal class SessionsScreen : ListScreen<SessionInfo>
     }
 
     protected override DataTable.Column[] Columns => SessionColumns;
-    protected override string Hint => "[↑↓] — выбор · [Enter] — снять сеанс · [R] — обновить · [Esc] — назад";
+    protected override string Hint => "[↑↓] — выбор · [Enter] — подробности · [D] — снять сеанс · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет сеансов —";
     protected override string LoadingText => "Загрузка сеансов…";
     protected override string ItemKey(SessionInfo item) => item.Id;
@@ -92,9 +92,62 @@ internal class SessionsScreen : ListScreen<SessionInfo>
         _ => s.UserName,
     };
 
-    protected override void OnEnter(SessionInfo session)
+    protected override void OnEnter(SessionInfo session) =>
+        Show(new PropertiesDialog($"Сеанс {session.SessionNumber}: {UserName(session)}", Details(session)));
+
+    protected override void OnKey(InputEvent input, SessionInfo? current)
     {
-        var user = string.IsNullOrEmpty(session.UserName) ? "(без имени)" : session.UserName;
+        if (input.Key == ConsoleKey.D && current is not null)
+            Kill(current);
+    }
+
+    private static string UserName(SessionInfo session) =>
+        string.IsNullOrEmpty(session.UserName) ? "(без имени)" : session.UserName;
+
+    /// <summary>Все свойства сеанса, сгруппованные по смыслу; пустые не показываются.</summary>
+    private List<PropertiesDialog.Row> Details(SessionInfo s)
+    {
+        var rows = new List<PropertiesDialog.Row> { PropertiesDialog.Row.Section("Сеанс") };
+        Add(rows, "Номер", s.SessionNumber);
+        Add(rows, "Идентификатор", s.Id);
+        Add(rows, "Пользователь", UserName(s));
+        Add(rows, "База", _ctx.InfobaseName(s.InfobaseId));
+        Add(rows, "Тип", UiText.SessionTypeLabel(s.SessionType));
+        Add(rows, "Хост", s.Host);
+        Add(rows, "Начат", UiText.FormatTime(s.StartedAt));
+        Add(rows, "Последняя активность", UiText.FormatTime(s.LastActiveAt));
+        if (s.Hibernate)
+            Add(rows, "Спящий режим", "да");
+
+        rows.Add(PropertiesDialog.Row.Section("Нагрузка и память"));
+        Add(rows, "Память", s.MemoryTotal > 0 ? UiText.FormatBytes(s.MemoryTotal) : "");
+        Add(rows, "Передано из СУБД", s.DbmsBytesAll > 0 ? UiText.FormatBytes(s.DbmsBytesAll) : "");
+        Add(rows, "Время захвата СУБД (всего)", s.DurationAllDbms > 0 ? UiText.FormatDurationMs(s.DurationAllDbms) : "");
+        Add(rows, "Время захвата СУБД (вызов)", s.DurationCurrentDbms > 0 ? UiText.FormatDurationMs(s.DurationCurrentDbms) : "");
+        if (s.BlockedByDbms > 0)
+            Add(rows, "Ожидание СУБД", UiText.FormatDurationMs(s.BlockedByDbms));
+        if (s.BlockedByLs > 0)
+            Add(rows, "Ожидание менеджера (LS)", UiText.FormatDurationMs(s.BlockedByLs));
+
+        UiText.AppendExtraFields(rows, s.Raw,
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "session", "session-id", "infobase", "user-name", "host", "app-id", "session-type",
+                "started-at", "last-active-at", "hibernate", "memory-total", "dbms-bytes-all",
+                "duration-all-dbms", "duration-current-dbms", "blocked-by-dbms", "blocked-by-ls",
+            });
+        return rows;
+    }
+
+    private static void Add(List<PropertiesDialog.Row> rows, string label, string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+            rows.Add(PropertiesDialog.Row.Field(label, value));
+    }
+
+    private void Kill(SessionInfo session)
+    {
+        var user = UserName(session);
         var confirm = new ConfirmDialog("Снять сеанс?",
             $"Сеанс {session.SessionNumber}: {user}\n{_ctx.InfobaseName(session.InfobaseId)} · {session.AppId} · {session.Host} · начат {UiText.FormatTime(session.StartedAt)}",
             DialogKind.Danger, "Снять", "Отмена");

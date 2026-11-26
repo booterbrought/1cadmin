@@ -423,20 +423,27 @@ internal sealed class TextInputDialog : Dialog
     }
 }
 
-/// <summary>Только чтение: прокручиваемый список «свойство — значение».</summary>
+/// <summary>Только чтение: прокручиваемый список «свойство — значение» с секциями.</summary>
 internal sealed class PropertiesDialog : Dialog
 {
+    public sealed record Row(string Label, string Value = "", bool IsSection = false)
+    {
+        public static Row Section(string title) => new(title, "", IsSection: true);
+        public static Row Field(string label, string value) => new(label, value);
+    }
+
     private const int PageSize = 14;
-    private readonly List<(string Key, string Value)> _rows;
+    private readonly List<Row> _rows;
     private readonly int _keyWidth;
     private int _scroll;
 
-    public PropertiesDialog(string title, IEnumerable<(string Key, string Value)> rows)
+    public PropertiesDialog(string title, IEnumerable<Row> rows)
     {
         Title = title;
         Kind = DialogKind.Info;
         _rows = rows.ToList();
-        _keyWidth = _rows.Count == 0 ? 10 : Math.Min(34, _rows.Max(r => r.Key.Length));
+        var widths = _rows.Where(r => !r.IsSection).Select(r => r.Label.Length).ToList();
+        _keyWidth = widths.Count == 0 ? 10 : Math.Min(34, widths.Max());
     }
 
     public override List<string> Render(int maxWidth)
@@ -445,8 +452,14 @@ internal sealed class PropertiesDialog : Dialog
         var lines = new List<string>();
         for (var i = _scroll; i < Math.Min(_rows.Count, _scroll + PageSize); i++)
         {
-            var (key, value) = _rows[i];
-            lines.Add(Theme.Dim(key.PadRight(_keyWidth)) + "  " + Theme.Fg(Theme.Text, value.Length == 0 ? "—" : value));
+            var row = _rows[i];
+            if (row.IsSection)
+            {
+                lines.Add("");
+                lines.Add(Theme.Header(row.Label));
+            }
+            else
+                lines.Add(Theme.Dim(row.Label.PadRight(_keyWidth)) + "  " + Theme.Fg(Theme.Text, row.Value.Length == 0 ? "—" : row.Value));
         }
         lines.Add("");
         lines.Add(Theme.Hint($"[↑↓] / [PgUp] [PgDn] — прокрутка ({(_rows.Count == 0 ? 0 : _scroll + 1)}–{Math.Min(_rows.Count, _scroll + PageSize)} из {_rows.Count}) · [Esc] — закрыть"));

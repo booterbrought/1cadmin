@@ -77,4 +77,76 @@ internal static class UiText
             return ex.Message + "\n\nПодсказка: нужны права администратора информационной базы.";
         return ex.Message;
     }
+
+    // ---------- человеческие имена и форматы полей rac для диалогов-свойств ----------
+
+    private static readonly Dictionary<string, string> FieldLabels = new()
+    {
+        ["session"] = "Идентификатор сеанса",
+        ["session-id"] = "Номер сеанса",
+        ["user-name"] = "Пользователь",
+        ["infobase"] = "Информационная база",
+        ["host"] = "Хост",
+        ["app-id"] = "Приложение",
+        ["application"] = "Приложение",
+        ["session-type"] = "Тип сеанса",
+        ["started-at"] = "Начат",
+        ["last-active-at"] = "Последняя активность",
+        ["connected-at"] = "Подключено",
+        ["hibernate"] = "Спящий режим",
+        ["blocked-by-dbms"] = "Ожидание СУБД",
+        ["blocked-by-ls"] = "Ожидание менеджера (LS)",
+        ["memory-total"] = "Память",
+        ["dbms-bytes-all"] = "Передано из СУБД",
+        ["duration-all-dbms"] = "Время захвата СУБД (всего)",
+        ["duration-current-dbms"] = "Время захвата СУБД (вызов)",
+        ["locale"] = "Локаль",
+        ["client-host"] = "Клиент",
+        ["process"] = "Идентификатор процесса",
+        ["conn-id"] = "Номер соединения",
+        ["connection"] = "Идентификатор соединения",
+        ["object"] = "Объект",
+        ["locked"] = "Установлена",
+        ["descr"] = "Описание",
+        ["port"] = "Порт",
+        ["pid"] = "PID",
+        ["is-enable"] = "Включён",
+        ["running"] = "Работает",
+        ["use"] = "Использование",
+        ["available-perfomance"] = "Доступная производительность, %",
+        ["capacity"] = "Вместимость",
+        ["connections"] = "Соединений",
+        ["memory-size"] = "Память",
+        ["memory-excess-time"] = "Время превышения памяти",
+        ["selection-size"] = "Размер выборки",
+        ["avg-call-time"] = "Среднее время вызова, с",
+        ["avg-db-call-time"] = "Среднее время вызова СУБД, с",
+    };
+
+    /// <summary>Человеческое имя поля rac (или сам ключ, если поле незнакомое).</summary>
+    public static string KnownLabel(string key) => FieldLabels.TryGetValue(key, out var label) ? label : key;
+
+    /// <summary>Человекочитаемое значение поля rac (даты, байты, длительности).</summary>
+    public static string FormatField(string key, string value) => key switch
+    {
+        "started-at" or "last-active-at" or "connected-at" or "locked" => FormatTime(value),
+        "memory-total" or "dbms-bytes-all" or "memory-size" or "selection-size" =>
+            long.TryParse(value, out var bytes) ? FormatBytes(bytes) : value,
+        "duration-all-dbms" or "duration-current-dbms" or "blocked-by-dbms" or "blocked-by-ls" or "memory-excess-time" =>
+            long.TryParse(value, out var ms) ? FormatDurationMs(ms) : value,
+        "hibernate" => YesNo(value, "да", "нет"),
+        _ => value,
+    };
+
+    /// <summary>Добавляет секцию «Прочее» с полями rac, не покрытыми экраном.</summary>
+    public static void AppendExtraFields(List<PropertiesDialog.Row> rows,
+        IReadOnlyDictionary<string, string> raw, IReadOnlySet<string> covered)
+    {
+        var extra = raw.Where(kv => !covered.Contains(kv.Key) && !string.IsNullOrEmpty(kv.Value)).ToList();
+        if (extra.Count == 0)
+            return;
+        rows.Add(PropertiesDialog.Row.Section("Прочее"));
+        foreach (var kv in extra)
+            rows.Add(PropertiesDialog.Row.Field(KnownLabel(kv.Key), FormatField(kv.Key, kv.Value)));
+    }
 }
