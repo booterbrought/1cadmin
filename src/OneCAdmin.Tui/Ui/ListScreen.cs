@@ -237,8 +237,11 @@ internal abstract class ListScreen<T>
             _scroll = Selected - maxRows + 1;
 
         var columns = Columns;
-        var rows = new List<string[]>(Math.Min(ordered.Count, maxRows));
-        for (var i = _scroll; i < Math.Min(ordered.Count, _scroll + maxRows); i++)
+        // DataTable сам окно рисует (firstVisible/visibleCount) и подсвечивает по
+        // абсолютному индексу — передаём все строки, а не срез, иначе он отрежет
+        // окно второй раз и таблица будет уменьшаться по мере прокрутки
+        var rows = new List<string[]>(ordered.Count);
+        for (var i = 0; i < ordered.Count; i++)
             rows.Add(ToRow(ordered[i], i == Selected));
         if (rows.Count == 0)
         {

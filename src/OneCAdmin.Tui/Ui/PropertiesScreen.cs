@@ -159,8 +159,8 @@ internal sealed class PropertiesScreen
         if (_selected >= _scroll + maxRows)
             _scroll = _selected - maxRows + 1;
 
-        var data = new List<string[]>();
-        for (var i = _scroll; i < Math.Min(rows.Count, _scroll + maxRows); i++)
+        var data = new List<string[]>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             data.Add(

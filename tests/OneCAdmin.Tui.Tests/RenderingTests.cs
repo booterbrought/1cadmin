@@ -1,3 +1,6 @@
+using System.Reflection;
+using OneCAdmin.Core.Models;
+using OneCAdmin.Core.Platform;
 using OneCAdmin.Tui.Ui;
 using Xunit;
 
@@ -193,6 +196,74 @@ public class RenderingTests
         Assert.Equal(7, AnsiText.VisibleLength(AnsiText.PadRight(colored, 7)));
         Assert.Equal(3, AnsiText.VisibleLength(AnsiText.Trunc(colored, 3))); // «AB…»
         Assert.Equal(new[] { "aa bb", "cc" }, AnsiText.Wrap("aa bb cc", 5));
+    }
+
+    [Fact]
+    public void DataTable_windows_rows_and_maps_hits_to_absolute_rows()
+    {
+        var columns = new DataTable.Column[] { new("", 1), new("Имя", 10, Flex: true) };
+        var rows = Enumerable.Range(0, 52)
+            .Select(i => new[] { i == 42 ? "❯" : " ", $"user-{i:00}" })
+            .ToList();
+        var table = new DataTable("T", columns, rows, "hint", selected: 42, firstVisible: 20, visibleCount: 32, sortColumn: null, sortDesc: false);
+
+        var lines = table.Render(100).Split('\n');
+        Assert.Equal(38, lines.Length); // заголовок + рамка(2) + шапка + разделитель + 32 строки + низ + подсказка
+        var body = lines.Skip(4).Take(32).ToArray();
+        Assert.Contains("user-20", body[0]);
+        Assert.Contains("user-51", body[^1]);
+        var highlighted = Assert.Single(body, l => l.Contains("\x1b[48;2;" + Theme.AccentBg + "m"));
+        Assert.Contains("user-42", highlighted);
+        Assert.Equal(42, table.HitRow(4 + (42 - 20))); // клик по выделенной строке
+        Assert.Equal(20, table.HitRow(4));             // первая видимая
+        Assert.Equal(-1, table.HitRow(4 + 32));        // ниже окна
+    }
+
+    internal sealed class FakeSessionList(ClusterContext ctx, List<SessionInfo> items) : SessionsScreen(ctx)
+    {
+        protected override List<SessionInfo> LoadItems() => items;
+    }
+
+    /// <summary>Регрессия: в конце длинного списка окно оставалось полным, а таблица
+    /// сжималась (двойная нарезка ListScreen+DataTable) и выделение пропадало.</summary>
+    [Fact]
+    public void Sessions_screen_keeps_full_viewport_when_scrolled_to_end()
+    {
+        UiSize.Set(120, 40); // MaxRows = 32
+        try
+        {
+            var ctx = new ClusterContext(new ClusterConnection { Name = "DB1", AgentHost = "srv", AgentPort = 1540 },
+                new PlatformInstallation(new Version(8, 3, 17, 1549), @"C:\fake\bin"), null);
+            ctx.ClusterName = "DB1";
+            var items = Enumerable.Range(0, 52).Select(i => SessionInfo.FromRecord(new Dictionary<string, string>
+            {
+                ["session"] = $"00000000-0000-0000-0000-{i:000000000000}",
+                ["session-id"] = i.ToString(),
+                ["user-name"] = $"user-{i:00}",
+            })).ToList();
+            SessionsScreen screen = new FakeSessionList(ctx, items);
+
+            var t = typeof(ListScreen<SessionInfo>);
+            t.GetField("Items", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, items);
+            t.GetField("Selected", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, 51);
+            t.GetField("_scroll", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(screen, 19);
+
+            var frame = (string)t.GetMethod("RenderFrame", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(screen, null)!;
+            var lines = frame.Split('\n');
+
+            Assert.Equal(38, lines.Length); // окно осталось полным, а не 52 − scroll
+            Assert.Contains("user-20", frame);              // первая видимая строка
+            Assert.Contains("user-51", frame);              // последняя (выбранная)
+            Assert.DoesNotContain("user-19", frame);        // выше окна — не рисуется
+            var selected = Assert.Single(lines, l => l.Contains("\x1b[48;2;" + Theme.AccentBg + "m"));
+            Assert.Contains("user-51", selected);
+            Assert.Contains("❯", selected);
+        }
+        finally
+        {
+            UiSize.Set(120, 30);
+        }
     }
 
     [Fact]
