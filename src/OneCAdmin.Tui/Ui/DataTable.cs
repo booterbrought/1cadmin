@@ -86,7 +86,9 @@ internal sealed class DataTable
 
     public string Render(int windowWidth)
     {
-        var width = Math.Max(24, windowWidth - 1); // отступ справа, чтобы граница не упиралась в край
+        // под скроллбар (когда список прокручивается) отводим 3 колонки справа
+        var scrollable = _rows.Count > _visibleCount;
+        var width = Math.Max(24, windowWidth - 1 - (scrollable ? 3 : 0));
         var n = _columns.Length;
         var widths = new int[n];
         for (var c = 0; c < n; c++)
@@ -146,7 +148,7 @@ internal sealed class DataTable
         }
 
         string Border(char left, char middle, char right) =>
-            Theme.Fg(Theme.Subtle, left + string.Join(middle.ToString(), widths.Select(w => new string('─', w + 2))) + right);
+            Theme.Fg(Theme.Subtle, left + string.Join(middle.ToString(), widths.Select(w => new string('─', w + 2))) + (scrollable ? middle + "───" : "") + right);
 
         string PlainTrunc(string text, int max) =>
             text.Length <= max ? text : text[..Math.Max(1, max - 1)] + "…";
@@ -164,11 +166,14 @@ internal sealed class DataTable
             var cell = _sortColumn == c ? Theme.Header(title) : Theme.Dim(title);
             sb.Append(' ').Append(AnsiText.PadRight(cell, widths[c])).Append(' ').Append(Theme.Fg(Theme.Subtle, "│"));
         }
+        if (scrollable)
+            sb.Append(' ').Append(Theme.Fg(Theme.Subtle, "│")).Append(' ').Append(Theme.Fg(Theme.Subtle, "│"));
         sb.Append('\n');
 
         sb.Append(Border('├', '┼', '┤')).Append('\n');
 
         _rowsRendered = 0;
+        var rendered = Math.Min(_rows.Count - _firstVisible, _visibleCount);
         for (var i = _firstVisible; i < Math.Min(_rows.Count, _firstVisible + _visibleCount); i++)
         {
             var row = _rows[i];
@@ -181,8 +186,14 @@ internal sealed class DataTable
                 cells[c] = text.PadRight(widths[c]);
             }
 
+            var railGlyph = scrollable
+                ? UiText.ScrollRailGlyph(_rows.Count, _firstVisible, rendered, rendered, i - _firstVisible)
+                : "";
+
             // выбранная строка подсвечивается непрерывно — вместе с разделителями, без «разрывов»
-            sb.Append(i == _selected ? Theme.Selected(BuildRow(cells, plain: true)) : BuildRow(cells, plain: false));
+            sb.Append(i == _selected
+                ? Theme.Selected(BuildRow(cells, plain: true, scrollable, railGlyph))
+                : BuildRow(cells, plain: false, scrollable, railGlyph));
             sb.Append('\n');
             _rowsRendered++;
         }
@@ -192,7 +203,7 @@ internal sealed class DataTable
         return sb.ToString();
     }
 
-    private static string BuildRow(string[] cells, bool plain)
+    private static string BuildRow(string[] cells, bool plain, bool scrollable, string railGlyph)
     {
         var sb = new StringBuilder();
         void Border() => sb.Append(plain ? "│" : Theme.Fg(Theme.Subtle, "│"));
@@ -200,6 +211,11 @@ internal sealed class DataTable
         foreach (var cell in cells)
         {
             sb.Append(' ').Append(cell).Append(' ');
+            Border();
+        }
+        if (scrollable)  // рельса рисуется только в прокручиваемых таблицах
+        {
+            sb.Append(' ').Append(railGlyph).Append(' ');
             Border();
         }
         return sb.ToString();

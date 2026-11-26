@@ -149,4 +149,16 @@ internal static class UiText
         foreach (var kv in extra)
             rows.Add(PropertiesDialog.Row.Field(KnownLabel(kv.Key), FormatField(kv.Key, kv.Value)));
     }
+
+    /// <summary>Глиф вертикального скроллбара для строки rail: бегунок (█) акцентом на тусклой дорожке (│).</summary>
+    public static string ScrollRailGlyph(int total, int top, int visible, int railLines, int row)
+    {
+        if (total <= visible)
+            return Theme.Faint("│");
+        var thumb = Math.Clamp((int)Math.Round((double)railLines * visible / total), 1, railLines);
+        var maxPos = railLines - thumb;
+        var pos = (int)Math.Round((double)top / Math.Max(1, total - visible) * maxPos);
+        pos = Math.Clamp(pos, 0, maxPos);
+        return row >= pos && row < pos + thumb ? Theme.Header("█") : Theme.Faint("│");
+    }
 }

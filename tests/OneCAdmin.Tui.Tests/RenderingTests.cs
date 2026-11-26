@@ -291,6 +291,49 @@ public class RenderingTests
         Assert.Equal("экран", paints[3]); // после закрытия — кадр без диалога
     }
 
+    /// <summary>Регрессия: окно подробностей было высотой с видимый срез — при прокрутке
+    /// секций (пустая строка + заголовок) рамка прыгала вверх-вниз.</summary>
+    [Fact]
+    public void Properties_dialog_keeps_fixed_height_while_scrolling()
+    {
+        var rows = new List<PropertiesDialog.Row> { PropertiesDialog.Row.Section("Сеанс") };
+        for (var i = 0; i < 30; i++)
+            rows.Add(PropertiesDialog.Row.Field($"поле-{i}", i.ToString()));
+        rows.Add(PropertiesDialog.Row.Section("Нагрузка"));
+        rows.Add(PropertiesDialog.Row.Field("Память", "1 ГБ"));
+
+        var dialog = new PropertiesDialog("Сеанс 17: user", rows);
+        var t = dialog.GetType();
+        var scroll = t.GetField("_scroll", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var render = t.GetMethod("Render", BindingFlags.Public | BindingFlags.Instance)!;
+
+        scroll.SetValue(dialog, 0);
+        var atTop = ((System.Collections.Generic.List<string>)render.Invoke(dialog, [80])!).Count;
+
+        scroll.SetValue(dialog, 20); // внутри среза секция — высота не должна измениться
+        var scrolled = ((System.Collections.Generic.List<string>)render.Invoke(dialog, [80])!).Count;
+
+        Assert.Equal(atTop, scrolled);
+    }
+
+    [Fact]
+    public void DataTable_shows_scrollbar_only_when_scrollable()
+    {
+        var columns = new[] { new DataTable.Column("", 1), new DataTable.Column("Имя", 12, Flex: true) };
+        var rows = Enumerable.Range(0, 52).Select(i => new[] { " ", $"user-{i:00}" }).ToList();
+
+        var scrolled = new DataTable("T", columns, rows, "hint", selected: 0, firstVisible: 0, visibleCount: 20, sortColumn: null, sortDesc: false);
+        var lines = scrolled.Render(100).Split('\n');
+        var body = lines[1..^1]; // всё, кроме заголовка и подсказки — одинаковой ширины
+        Assert.All(body, l => Assert.Equal(AnsiText.VisibleLength(body[0]), AnsiText.VisibleLength(l)));
+        Assert.Contains("┬───╮", lines[1]); // рамка с рельсовым сегментом
+        Assert.Contains("█", lines[5]); // бегунок в видимой части
+
+        var fit = new DataTable("T", columns, rows.Take(10).ToList(), "hint", selected: 0, firstVisible: 0, visibleCount: 20, sortColumn: null, sortDesc: false);
+        var fitLines = fit.Render(100).Split('\n');
+        Assert.DoesNotContain("█", string.Join("\n", fitLines)); // влезает — рельсы нет
+    }
+
     [Fact]
     public void Hint_markup_highlights_key_tokens()
     {

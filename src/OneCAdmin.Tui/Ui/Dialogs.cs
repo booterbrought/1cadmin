@@ -235,7 +235,10 @@ internal sealed class SelectDialog<T> : Dialog
         }
         lines.Add("");
         lines.Add(Theme.Hint("ввод — фильтр · [↑↓] · [Enter] — выбрать · [Esc] — отмена"));
-        return Box.Render(Title, lines, width, Theme.Border(Kind));
+        (int, int, int)? scroll = _visible.Count > _pageSize
+            ? (_visible.Count, _scroll, Math.Min(_visible.Count, _pageSize))
+            : null;
+        return Box.Render(Title, lines, width, Theme.Border(Kind), scroll);
     }
 
     private string FgFilter() =>
@@ -449,21 +452,31 @@ internal sealed class PropertiesDialog : Dialog
     public override List<string> Render(int maxWidth)
     {
         var width = Math.Min(maxWidth, 80);
-        var lines = new List<string>();
-        for (var i = _scroll; i < Math.Min(_rows.Count, _scroll + PageSize); i++)
+        // контент целиком, а окно всегда полного размера: иначе высота рамки
+        // прыгала при прокрутке, когда секция (пустая строка + заголовок)
+        // входила в видимую часть или покидала её
+        var all = new List<string>();
+        foreach (var row in _rows)
         {
-            var row = _rows[i];
             if (row.IsSection)
             {
-                lines.Add("");
-                lines.Add(Theme.Header(row.Label));
+                all.Add("");
+                all.Add(Theme.Header(row.Label));
             }
             else
-                lines.Add(Theme.Dim(row.Label.PadRight(_keyWidth)) + "  " + Theme.Fg(Theme.Text, row.Value.Length == 0 ? "—" : row.Value));
+                all.Add(Theme.Dim(row.Label.PadRight(_keyWidth)) + "  " + Theme.Fg(Theme.Text, row.Value.Length == 0 ? "—" : row.Value));
         }
+
+        var lines = new List<string>();
+        for (var i = _scroll; i < Math.Min(all.Count, _scroll + PageSize); i++)
+            lines.Add(all[i]);
+        while (lines.Count < PageSize)
+            lines.Add("");
+
         lines.Add("");
         lines.Add(Theme.Hint($"[↑↓] / [PgUp] [PgDn] — прокрутка ({(_rows.Count == 0 ? 0 : _scroll + 1)}–{Math.Min(_rows.Count, _scroll + PageSize)} из {_rows.Count}) · [Esc] — закрыть"));
-        return Box.Render(Title, lines, width, Theme.Border(Kind));
+        var visible = Math.Min(all.Count, PageSize);
+        return Box.Render(Title, lines, width, Theme.Border(Kind), (all.Count, _scroll, visible));
     }
 
     public override bool HandleKey(InputEvent input)
