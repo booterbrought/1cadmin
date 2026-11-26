@@ -11,6 +11,7 @@ namespace OneCAdmin.Tui.Tests;
 /// в %TEMP%\1cadmin_preview\*.ansi (их можно превратить в PNG скриптом tools/ansi2png.ps1
 /// и посмотреть глазами). Плюс инварианты: ничего не выходит за ширину окна.
 /// </summary>
+[Collection("UiSize")]
 public class PreviewTests
 {
     private const string Ut = "11111111-1111-1111-1111-111111111111";

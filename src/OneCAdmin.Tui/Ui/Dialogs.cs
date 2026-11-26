@@ -67,23 +67,33 @@ internal static class DialogHost
     public static void Show(Dialog dialog, Func<string> renderUnderlying, Action<string> paint)
     {
         string Frame() => DialogOverlay.Apply(renderUnderlying(), dialog, UiSize.Width, UiSize.Height);
-        paint(Frame());
+        Show(dialog, paint, Frame, renderUnderlying, () => Interactive.WaitInputOrResize(() => paint(Frame())));
+    }
+
+    /// <summary>Ядро цикла с подменяемым источником ввода — для тестов. Ввод обрабатывается,
+    /// затем кадр обязательно перекрашивается: без этого введённый текст «не появляется».</summary>
+    internal static void Show(Dialog dialog, Action<string> paint, Func<string> frame,
+        Func<string> renderUnderlying, Func<InputEvent> readInput)
+    {
+        paint(frame());
         while (true)
         {
-            var input = Interactive.WaitInputOrResize(() => paint(Frame()));
-            var closed = input.Kind switch
-            {
-                InputKind.MouseClick => dialog.HandleMouse(input.MouseX - dialog.Left, input.MouseY - dialog.Top),
-                InputKind.WheelUp => dialog.HandleKey(new InputEvent(InputKind.Key, ConsoleKey.UpArrow, '\0', 0, 0)),
-                InputKind.WheelDown => dialog.HandleKey(new InputEvent(InputKind.Key, ConsoleKey.DownArrow, '\0', 0, 0)),
-                InputKind.MouseIgnored or InputKind.Tick => false,
-                _ => dialog.HandleKey(input),
-            };
+            var closed = Dispatch(dialog, readInput());
             if (closed)
                 break;
+            paint(frame());
         }
         paint(renderUnderlying());
     }
+
+    private static bool Dispatch(Dialog dialog, InputEvent input) => input.Kind switch
+    {
+        InputKind.MouseClick => dialog.HandleMouse(input.MouseX - dialog.Left, input.MouseY - dialog.Top),
+        InputKind.WheelUp => dialog.HandleKey(new InputEvent(InputKind.Key, ConsoleKey.UpArrow, '\0', 0, 0)),
+        InputKind.WheelDown => dialog.HandleKey(new InputEvent(InputKind.Key, ConsoleKey.DownArrow, '\0', 0, 0)),
+        InputKind.MouseIgnored or InputKind.Tick => false,
+        _ => dialog.HandleKey(input),
+    };
 }
 
 internal sealed class MessageDialog : Dialog

@@ -6,7 +6,9 @@ using Xunit;
 
 namespace OneCAdmin.Tui.Tests;
 
-/// <summary>Инварианты отрисовки: все строки рамок и таблиц одинаковой видимой ширины, диалоги ведут себя по клавишам.</summary>
+/// <summary>Инварианты отрисовки: все строки рамок и таблиц одинаковой видимой ширины, диалоги ведут себя по клавишам.
+/// Общая коллекция с PreviewTests: тесты трогают глобальный UiSize, параллельно с ними запускать нельзя.</summary>
+[Collection("UiSize")]
 public class RenderingTests
 {
     private static DataTable.Column[] Columns =>
@@ -264,6 +266,29 @@ public class RenderingTests
         {
             UiSize.Set(120, 30);
         }
+    }
+
+    /// <summary>Регрессия: ввод в диалоге перекрашивал кадр только при закрытии —
+    /// печатаемый текст «не появлялся», реагировал лишь Esc.</summary>
+    [Fact]
+    public void DialogHost_repaints_frame_after_each_keypress()
+    {
+        var dialog = new TextInputDialog("Блокировка сеансов", "Код разрешения", "12");
+        string Frame() => DialogOverlay.Apply("экран", dialog, 80, 20);
+        var paints = new List<string>();
+        var keys = new Queue<InputEvent>([
+            new InputEvent(InputKind.Key, ConsoleKey.A, 'a', 0, 0),
+            new InputEvent(InputKind.Key, ConsoleKey.B, 'b', 0, 0),
+            new InputEvent(InputKind.Key, ConsoleKey.Enter, '\r', 0, 0),
+        ]);
+
+        DialogHost.Show(dialog, paints.Add, Frame, () => "экран", () => keys.Dequeue());
+
+        Assert.Equal("12ab", dialog.Result);
+        Assert.Equal(4, paints.Count); // начальный кадр + после каждой клавиши + финальный
+        Assert.Contains("12a", paints[1]);
+        Assert.Contains("12ab", paints[2]);
+        Assert.Equal("экран", paints[3]); // после закрытия — кадр без диалога
     }
 
     [Fact]
