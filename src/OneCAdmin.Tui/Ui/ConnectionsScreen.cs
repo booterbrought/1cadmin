@@ -23,7 +23,6 @@ internal sealed class ConnectionsScreen : ListScreen<ConnectionInfo>
 
     public ConnectionsScreen(ClusterContext ctx) => _ctx = ctx;
 
-    protected override int AutoRefreshMs => 5000;
     protected override DataTable.Column[] Columns => ConnectionColumns;
     protected override string Hint => "↑↓ — выбор · Enter — разорвать соединение · R — обновить · Esc — назад";
     protected override string EmptyText => "— нет соединений —";

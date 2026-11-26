@@ -10,6 +10,9 @@ namespace OneCAdmin.Tui.Ui;
 /// </summary>
 internal sealed class ScreenPainter
 {
+    // Paint вызывается и из потока-спиннера во время блокирующей загрузки
+    private readonly object _lock = new();
+
     private string[] _lines = Array.Empty<string>();
     private int _lastWidth;
     private int _lastHeight;
@@ -20,38 +23,41 @@ internal sealed class ScreenPainter
 
     public void Paint(string frame)
     {
-        var width = UiSize.Width;
-        var height = UiSize.Height;
-        // последнюю строку окна не занимаем — иначе conhost прокрутит экран
-        var targetLines = Math.Max(1, height - 1);
-
-        var raw = frame.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
-        var lines = new string[targetLines];
-        for (var i = 0; i < targetLines; i++)
+        lock (_lock)
         {
-            // страховка: строка длиннее окна перенеслась бы и сломала всю раскладку
-            var line = i < raw.Length ? raw[i] : "";
-            lines[i] = AnsiText.VisibleLength(line) > width - 1 ? AnsiText.Trunc(line, width - 1) : line;
+            var width = UiSize.Width;
+            var height = UiSize.Height;
+            // последнюю строку окна не занимаем — иначе conhost прокрутит экран
+            var targetLines = Math.Max(1, height - 1);
+
+            var raw = frame.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+            var lines = new string[targetLines];
+            for (var i = 0; i < targetLines; i++)
+            {
+                // страховка: строка длиннее окна перенеслась бы и сломала всю раскладку
+                var line = i < raw.Length ? raw[i] : "";
+                lines[i] = AnsiText.VisibleLength(line) > width - 1 ? AnsiText.Trunc(line, width - 1) : line;
+            }
+
+            var full = _full || width != _lastWidth || height != _lastHeight;
+            var builder = new StringBuilder("\x1b[?25l");
+            if (full)
+                builder.Append("\x1b[2J\x1b[H");
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (!full && i < _lines.Length && _lines[i] == lines[i])
+                    continue;
+                builder.Append("\x1b[").Append(i + 1).Append(";1H")
+                       .Append(lines[i])
+                       .Append("\x1b[0m\x1b[K");
+            }
+
+            Console.Out.Write(builder.ToString());
+            _lines = lines;
+            _lastWidth = width;
+            _lastHeight = height;
+            _full = false;
         }
-
-        var full = _full || width != _lastWidth || height != _lastHeight;
-        var builder = new StringBuilder("\x1b[?25l");
-        if (full)
-            builder.Append("\x1b[2J\x1b[H");
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (!full && i < _lines.Length && _lines[i] == lines[i])
-                continue;
-            builder.Append("\x1b[").Append(i + 1).Append(";1H")
-                   .Append(lines[i])
-                   .Append("\x1b[0m\x1b[K");
-        }
-
-        Console.Out.Write(builder.ToString());
-        _lines = lines;
-        _lastWidth = width;
-        _lastHeight = height;
-        _full = false;
     }
 }

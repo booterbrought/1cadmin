@@ -26,7 +26,7 @@ internal abstract class ListScreen<T>
     private int _lastClickRow = -1;
     private long _lastClickAt;
 
-    /// <summary>Период автообновления, мс (0 — только вручную).</summary>
+    /// <summary>Период автообновления, мс (0 — только вручную; сейчас нигде не включено).</summary>
     protected virtual int AutoRefreshMs => 0;
     protected abstract DataTable.Column[] Columns { get; }
     protected abstract string MakeTitle(int count);
@@ -73,19 +73,18 @@ internal abstract class ListScreen<T>
         {
             var ordered = Ordered;
             Paint();
-            var timeout = AutoRefreshMs > 0 ? AutoRefreshMs : -1;
+            var timeout = _statusUntil > 0 ? 1000 : -1;
             var input = Interactive.WaitInputOrResize(() => { Painter.Invalidate(); Paint(); }, timeout);
 
             if (input.Kind == InputKind.Tick)
             {
+                // только гашение временных статусов — данные обновляются по R
                 if (_statusUntil > 0 && Environment.TickCount64 > _statusUntil)
-                    _status = "";
-                if (_loaded)
                 {
-                    // полная перерисовка каждый тик: самозалечивание от любого
-                    // мусора, накопившегося в терминале между кадрами
+                    _status = "";
+                    _statusUntil = 0;
                     Painter.Invalidate();
-                    Reload(quiet: true);
+                    Paint();
                 }
                 continue;
             }
@@ -189,15 +188,22 @@ internal abstract class ListScreen<T>
         var key = Current is null ? "" : ItemKey(Current);
 
         if (!quiet)
-            Status(LoadingText);
+        {
+            // кадр «Загрузка…» показываем немедленно, до блокирующего вызова rac
+            PaintLoading('|');
+        }
+        using var spinner = quiet ? null : new Spinner(PaintLoading);
         try
         {
             Items = LoadItems();
             _loaded = true;
             RestoreSelection(key);
             _refreshedAt = DateTime.Now.ToString("HH:mm:ss");
-            if (!quiet && _status == LoadingText)
+            if (!quiet)
+            {
                 _status = "";
+                _statusUntil = 0;
+            }
             return true;
         }
         catch (RacException ex)
@@ -209,6 +215,47 @@ internal abstract class ListScreen<T>
             }
             Status("не удалось обновить: " + FirstLine(ex.Message), 6000);
             return true;
+        }
+    }
+
+    /// <summary>Кадр с индикатором загрузки; вызывается и из фонового потока спиннера.</summary>
+    private void PaintLoading(char spinner)
+    {
+        _status = $"{spinner} {LoadingText}";
+        _statusUntil = 0;
+        Paint();
+    }
+
+    /// <summary>Крутит индикатор в статус-строке, пока UI-поток занят вызовом rac.</summary>
+    private sealed class Spinner : IDisposable
+    {
+        private readonly Action<char> _tick;
+        private volatile bool _stop;
+        private readonly Thread _thread;
+
+        public Spinner(Action<char> tick)
+        {
+            _tick = tick;
+            _thread = new Thread(Animate);
+            _thread.Start();
+        }
+
+        private void Animate()
+        {
+            const string frames = "|/-\\";
+            var i = 0;
+            while (!_stop)
+            {
+                _tick(frames[i]);
+                Thread.Sleep(120);
+                i = (i + 1) % frames.Length;
+            }
+        }
+
+        public void Dispose()
+        {
+            _stop = true;
+            _thread.Join();
         }
     }
 
@@ -255,7 +302,7 @@ internal abstract class ListScreen<T>
         // важный статус (акцент) или обычная подсказка; время последнего обновления — тихо, справа
         var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Faint(Hint))
                    + Theme.Faint($"  {range}{Selected + 1}/{ordered.Count}")
-                   + (AutoRefreshMs > 0 && _refreshedAt.Length > 0 ? Theme.Faint($"  ·  обновлено {_refreshedAt}") : "");
+                   + (_refreshedAt.Length > 0 ? Theme.Faint($"  ·  обновлено {_refreshedAt} · R") : "");
 
         var table = new DataTable(MakeTitle(ordered.Count), columns, rows, hint, Selected, _scroll, maxRows, SortColumn, SortDesc);
         _table = table;
@@ -267,7 +314,7 @@ internal abstract class ListScreen<T>
     /// <summary>Загружает данные и возвращает кадр — для тестов и режима --smoke (без терминала).</summary>
     public string LoadFrame()
     {
-        if (!Reload())
+        if (!Reload(quiet: true))
             throw new InvalidOperationException("не удалось загрузить данные экрана");
         return RenderFrame();
     }

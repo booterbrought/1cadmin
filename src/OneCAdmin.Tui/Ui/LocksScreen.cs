@@ -32,7 +32,6 @@ internal class LocksScreen : ListScreen<EntityInfo>
 
     public LocksScreen(ClusterContext ctx) => _ctx = ctx;
 
-    protected override int AutoRefreshMs => 5000;
     protected override DataTable.Column[] Columns => LockColumns;
     protected override string Hint => "Enter — подробности · M — режим обслуживания · R — обновить · Esc — назад";
     protected override string EmptyText => "— нет блокировок —";

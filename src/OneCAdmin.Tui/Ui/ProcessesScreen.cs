@@ -25,7 +25,6 @@ internal sealed class ProcessesScreen : ListScreen<ProcessInfo>
 
     public ProcessesScreen(ClusterContext ctx) => _ctx = ctx;
 
-    protected override int AutoRefreshMs => 5000;
     protected override DataTable.Column[] Columns => ProcessColumns;
     protected override string Hint => "Enter — подробности · R — обновить · Esc — назад";
     protected override string EmptyText => "— нет рабочих процессов —";

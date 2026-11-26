@@ -32,7 +32,6 @@ internal class SessionsScreen : ListScreen<SessionInfo>
         _infobaseName = infobaseName;
     }
 
-    protected override int AutoRefreshMs => 5000;
     protected override DataTable.Column[] Columns => SessionColumns;
     protected override string Hint => "↑↓ — выбор · Enter — снять сеанс · R — обновить · Esc — назад";
     protected override string EmptyText => "— нет сеансов —";

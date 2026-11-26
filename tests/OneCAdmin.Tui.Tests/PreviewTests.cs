@@ -105,7 +105,7 @@ public class PreviewTests
         var sessions = new FakeSessions(ctx, Sessions());
 
         typeof(ListScreen<SessionInfo>).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(sessions, new object[] { false });
+            .Invoke(sessions, new object[] { true });
         var frame = sessions.Frame();
         AssertFits(frame);
         Save("01_sessions", frame);
@@ -175,7 +175,7 @@ public class PreviewTests
         };
         var infobases = new FakeInfobases(ctx, bases);
         typeof(ListScreen<InfobaseInfo>).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(infobases, new object[] { false });
+            .Invoke(infobases, new object[] { true });
         var infobasesFrame = infobases.Frame();
         Assert.Contains("7", infobasesFrame);
         Assert.Contains("3", infobasesFrame);
@@ -210,7 +210,7 @@ public class PreviewTests
             }, "object"),
         ]);
         typeof(ListScreen<EntityInfo>).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(locks, new object[] { false });
+            .Invoke(locks, new object[] { true });
         var locksFrame = locks.Frame();
         Assert.Contains("Retail_23", locksFrame);
         Assert.Contains("Соединение(retail23,db1,1434,1538)", locksFrame);
@@ -222,7 +222,7 @@ public class PreviewTests
         UiSize.Set(170, 30);
         var wide = new FakeSessions(ctx, Sessions());
         typeof(ListScreen<SessionInfo>).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(wide, new object[] { false });
+            .Invoke(wide, new object[] { true });
         var wideFrame = wide.Frame();
         AssertFits(wideFrame);
         Assert.Contains("Вагапова Евгения Николаевна", wideFrame);
@@ -232,7 +232,7 @@ public class PreviewTests
         UiSize.Set(80, 20);
         var narrow = new FakeSessions(ctx, Sessions());
         typeof(ListScreen<SessionInfo>).GetMethod("Reload", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(narrow, new object[] { false });
+            .Invoke(narrow, new object[] { true });
         var narrowFrame = narrow.Frame();
         AssertFits(narrowFrame);
         Save("09_sessions_narrow", narrowFrame);
