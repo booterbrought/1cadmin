@@ -81,7 +81,12 @@ internal abstract class ListScreen<T>
                 if (_statusUntil > 0 && Environment.TickCount64 > _statusUntil)
                     _status = "";
                 if (_loaded)
+                {
+                    // полная перерисовка каждый тик: самозалечивание от любого
+                    // мусора, накопившегося в терминале между кадрами
+                    Painter.Invalidate();
                     Reload(quiet: true);
+                }
                 continue;
             }
             if (input.Kind == InputKind.MouseIgnored)
