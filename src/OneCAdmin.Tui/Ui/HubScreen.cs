@@ -97,7 +97,7 @@ internal sealed class HubScreen
             lines.Add(i == _selected ? Theme.Selected("❯ " + text) : Theme.Fg(Theme.Text, "  " + item.Title.PadRight(20)) + Theme.Faint(item.Description));
         }
         lines.Add("");
-        lines.Add(Theme.Faint("↑↓ — выбор · Enter — открыть · Esc — назад"));
+        lines.Add(Theme.Hint("[↑↓] — выбор · [Enter] — открыть · [Esc] — назад"));
 
         var header = Theme.Header("◆ " + _ctx.ClusterName) +
                      Theme.Faint($"   {_ctx.Connection.AgentHost}:{_ctx.Connection.AgentPort} · платформа {_ctx.Platform}");

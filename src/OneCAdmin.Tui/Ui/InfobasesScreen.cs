@@ -26,7 +26,7 @@ internal class InfobasesScreen : ListScreen<InfobaseInfo>
     public InfobasesScreen(ClusterContext ctx) => _ctx = ctx;
 
     protected override DataTable.Column[] Columns => InfobaseColumns;
-    protected override string Hint => "Enter — свойства · S — сеансы базы · M — режим обслуживания · R — обновить · Esc — назад";
+    protected override string Hint => "[Enter] — свойства · [S] — сеансы базы · [M] — режим обслуживания · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет информационных баз —";
     protected override string LoadingText => "Загрузка баз…";
     protected override string ItemKey(InfobaseInfo item) => item.Id;

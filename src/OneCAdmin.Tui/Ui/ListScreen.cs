@@ -36,7 +36,7 @@ internal abstract class ListScreen<T>
     /// <summary>Ключ сортировки для колонки (начиная с 1; 0 — маркер).</summary>
     protected abstract object? SortKey(T item, int column);
     protected virtual string ItemKey(T item) => "";
-    protected virtual string Hint => "↑↓ — выбор · Enter — действие · R — обновить · Esc — назад";
+    protected virtual string Hint => "[↑↓] — выбор · [Enter] — действие · [R] — обновить · [Esc] — назад";
     protected virtual string EmptyText => "— пусто —";
     protected virtual string LoadingText => "Загрузка…";
 
@@ -300,9 +300,9 @@ internal abstract class ListScreen<T>
 
         var range = ordered.Count > maxRows ? $"показаны {_scroll + 1}–{Math.Min(ordered.Count, _scroll + maxRows)} · " : "";
         // важный статус (акцент) или обычная подсказка; время последнего обновления — тихо, справа
-        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Faint(Hint))
+        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Hint(Hint))
                    + Theme.Faint($"  {range}{Selected + 1}/{ordered.Count}")
-                   + (_refreshedAt.Length > 0 ? Theme.Faint($"  ·  обновлено {_refreshedAt} · R") : "");
+                   + (_refreshedAt.Length > 0 ? Theme.Hint($"  ·  обновлено {_refreshedAt} · [R]") : "");
 
         var table = new DataTable(MakeTitle(ordered.Count), columns, rows, hint, Selected, _scroll, maxRows, SortColumn, SortDesc);
         _table = table;

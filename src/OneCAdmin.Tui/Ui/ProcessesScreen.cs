@@ -26,7 +26,7 @@ internal sealed class ProcessesScreen : ListScreen<ProcessInfo>
     public ProcessesScreen(ClusterContext ctx) => _ctx = ctx;
 
     protected override DataTable.Column[] Columns => ProcessColumns;
-    protected override string Hint => "Enter — подробности · R — обновить · Esc — назад";
+    protected override string Hint => "[Enter] — подробности · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет рабочих процессов —";
     protected override string LoadingText => "Загрузка процессов…";
     protected override string ItemKey(ProcessInfo item) => item.Id;

@@ -183,8 +183,8 @@ internal sealed class PropertiesScreen
         }
 
         var title = Theme.Header(_title) + Theme.Faint("  — свойства  (✎ — менять · • — не сохранено)");
-        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Faint("↑↓ — выбор · Enter — изменить · Esc — назад"))
-                   + (_pending.Count > 0 ? Theme.Header($" · S — применить ({_pending.Count})") : "")
+        var hint = (_status.Length > 0 ? Theme.Header(_status) : Theme.Hint("[↑↓] — выбор · [Enter] — изменить · [Esc] — назад"))
+                   + (_pending.Count > 0 ? Theme.Hint($" · [S] — применить ({_pending.Count})") : "")
                    + "  " + Theme.Faint($"{Math.Min(_selected + 1, rows.Count)}/{rows.Count}");
         var table = new DataTable(title, Columns, data, hint, _selected, _scroll, maxRows, null, false);
         _table = table;

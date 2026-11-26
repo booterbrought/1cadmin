@@ -292,6 +292,17 @@ public class RenderingTests
     }
 
     [Fact]
+    public void Hint_markup_highlights_key_tokens()
+    {
+        var hint = Theme.Hint("[R] — обновить · [Esc] — назад");
+        Assert.Contains(Theme.Header("R"), hint);
+        Assert.Contains(Theme.Header("Esc"), hint);
+        Assert.Contains(Theme.Faint(" — обновить · "), hint);
+        Assert.Contains(Theme.Faint(" — назад"), hint);
+        Assert.Contains(Theme.Faint("[R — обновить"), Theme.Hint("[R — обновить")); // незакрытая скобка
+    }
+
+    [Fact]
     public void MapChar_treats_del_as_backspace()
     {
         Assert.Equal(ConsoleKey.Backspace, Interactive.MapChar('\x7f')); // многие терминалы шлют DEL

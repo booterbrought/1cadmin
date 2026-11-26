@@ -35,7 +35,7 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
     }
 
     protected override DataTable.Column[] Columns => ClusterColumns;
-    protected override string Hint => "Enter — открыть · A — добавить · E — изменить · D — удалить · Q — выход";
+    protected override string Hint => "[Enter] — открыть · [A] — добавить · [E] — изменить · [D] — удалить · [Q] — выход";
     protected override string EmptyText => "— нет кластеров: нажмите A —";
     protected override string LoadingText => "";
     protected override string ItemKey(ClusterConnection c) => c.Name + "|" + c.AgentHost + "|" + c.AgentPort;

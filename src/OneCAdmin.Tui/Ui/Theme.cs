@@ -1,5 +1,7 @@
 namespace OneCAdmin.Tui.Ui;
 
+using System.Text;
+
 internal readonly record struct Rgb(byte R, byte G, byte B)
 {
     public override string ToString() => $"{R};{G};{B}";
@@ -53,4 +55,25 @@ internal static class Theme
         DialogKind.Warning => "!",
         _ => "i",
     };
+
+    /// <summary>Подсказка с хоткеями: клавиши в [скобках] — акцентом, остальное — тускло.
+    /// Незакрытая скобка не ломает вывод.</summary>
+    public static string Hint(string markup)
+    {
+        var sb = new StringBuilder();
+        var parts = markup.Split('[');
+        sb.Append(Faint(parts[0]));
+        for (var i = 1; i < parts.Length; i++)
+        {
+            var end = parts[i].IndexOf(']');
+            if (end < 0)
+            {
+                sb.Append(Faint("[" + parts[i]));
+                continue;
+            }
+            sb.Append(Header(parts[i][..end]));
+            sb.Append(Faint(parts[i][(end + 1)..]));
+        }
+        return sb.ToString();
+    }
 }

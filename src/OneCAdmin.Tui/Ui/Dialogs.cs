@@ -110,7 +110,7 @@ internal sealed class MessageDialog : Dialog
 
     public override List<string> Render(int maxWidth)
     {
-        var lines = new List<string>(_body) { "", Theme.Faint("Enter / Esc / клик — закрыть") };
+        var lines = new List<string>(_body) { "", Theme.Hint("[Enter] / [Esc] / клик — закрыть") };
         var width = Math.Min(maxWidth, Math.Max(44, _body.Max(AnsiText.VisibleLength) + 8));
         return Box.Render($"{Theme.Icon(Kind)}  {Title}", lines, width, Theme.Border(Kind));
     }
@@ -147,7 +147,7 @@ internal sealed class ConfirmDialog : Dialog
             OptionLine(_selected == 0, $"1  {_yes}"),
             OptionLine(_selected == 1, $"2  {_no}"),
             "",
-            Theme.Faint("↑↓ / 1 / 2 · Enter — выбрать · Esc — отмена"),
+            Theme.Hint("[↑↓] / [1] / [2] · [Enter] — выбрать · [Esc] — отмена"),
         };
         var width = Math.Min(maxWidth, Math.Max(44, _body.Max(AnsiText.VisibleLength) + 8));
         return Box.Render($"{Theme.Icon(Kind)}  {Title}", lines, width, Theme.Border(Kind));
@@ -234,7 +234,7 @@ internal sealed class SelectDialog<T> : Dialog
                 lines.Add(Theme.Faint($"  … {_scroll + 1}–{Math.Min(_visible.Count, _scroll + _pageSize)} из {_visible.Count}"));
         }
         lines.Add("");
-        lines.Add(Theme.Faint("ввод — фильтр · ↑↓ · Enter — выбрать · Esc — отмена"));
+        lines.Add(Theme.Hint("ввод — фильтр · [↑↓] · [Enter] — выбрать · [Esc] — отмена"));
         return Box.Render(Title, lines, width, Theme.Border(Kind));
     }
 
@@ -355,7 +355,7 @@ internal sealed class TextInputDialog : Dialog
         if (Help is not null)
             lines.Add(Theme.Faint("  " + Help));
         lines.Add("");
-        lines.Add(Theme.Faint("Enter — принять · Esc — отмена"));
+        lines.Add(Theme.Hint("[Enter] — принять · [Esc] — отмена"));
         return Box.Render(Title, lines, width, _error is null ? Theme.Border(Kind) : Theme.Error);
     }
 
@@ -449,7 +449,7 @@ internal sealed class PropertiesDialog : Dialog
             lines.Add(Theme.Dim(key.PadRight(_keyWidth)) + "  " + Theme.Fg(Theme.Text, value.Length == 0 ? "—" : value));
         }
         lines.Add("");
-        lines.Add(Theme.Faint($"↑↓ / PgUp PgDn — прокрутка ({(_rows.Count == 0 ? 0 : _scroll + 1)}–{Math.Min(_rows.Count, _scroll + PageSize)} из {_rows.Count}) · Esc — закрыть"));
+        lines.Add(Theme.Hint($"[↑↓] / [PgUp] [PgDn] — прокрутка ({(_rows.Count == 0 ? 0 : _scroll + 1)}–{Math.Min(_rows.Count, _scroll + PageSize)} из {_rows.Count}) · [Esc] — закрыть"));
         return Box.Render(Title, lines, width, Theme.Border(Kind));
     }
 

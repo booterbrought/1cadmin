@@ -24,7 +24,7 @@ internal sealed class ConnectionsScreen : ListScreen<ConnectionInfo>
     public ConnectionsScreen(ClusterContext ctx) => _ctx = ctx;
 
     protected override DataTable.Column[] Columns => ConnectionColumns;
-    protected override string Hint => "↑↓ — выбор · Enter — разорвать соединение · R — обновить · Esc — назад";
+    protected override string Hint => "[↑↓] — выбор · [Enter] — разорвать соединение · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет соединений —";
     protected override string LoadingText => "Загрузка соединений…";
     protected override string ItemKey(ConnectionInfo item) => item.Id;

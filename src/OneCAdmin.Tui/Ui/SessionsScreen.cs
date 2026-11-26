@@ -33,7 +33,7 @@ internal class SessionsScreen : ListScreen<SessionInfo>
     }
 
     protected override DataTable.Column[] Columns => SessionColumns;
-    protected override string Hint => "↑↓ — выбор · Enter — снять сеанс · R — обновить · Esc — назад";
+    protected override string Hint => "[↑↓] — выбор · [Enter] — снять сеанс · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет сеансов —";
     protected override string LoadingText => "Загрузка сеансов…";
     protected override string ItemKey(SessionInfo item) => item.Id;

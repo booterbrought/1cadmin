@@ -22,7 +22,7 @@ internal sealed class ServersScreen : ListScreen<EntityInfo>
     public ServersScreen(ClusterContext ctx) => _ctx = ctx;
 
     protected override DataTable.Column[] Columns => ServerColumns;
-    protected override string Hint => "Enter — свойства сервера · R — обновить · Esc — назад";
+    protected override string Hint => "[Enter] — свойства сервера · [R] — обновить · [Esc] — назад";
     protected override string EmptyText => "— нет рабочих серверов —";
     protected override string LoadingText => "Загрузка серверов…";
     protected override string ItemKey(EntityInfo item) => item.Id;
