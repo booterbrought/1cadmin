@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace OneCAdmin.Tui.Ui;
 
-internal enum InputKind { Key, MouseClick, WheelUp, WheelDown, MouseIgnored }
+internal enum InputKind { Key, MouseClick, WheelUp, WheelDown, MouseIgnored, Tick }
 
 internal readonly record struct InputEvent(InputKind Kind, ConsoleKey Key, char Char, int MouseX, int MouseY);
 
@@ -78,9 +78,15 @@ internal static class Interactive
 
     public static void RestoreConsoleMode(uint mode) => Native.RestoreConsoleMode(mode);
 
-    public static InputEvent WaitInputOrResize(Action redraw)
+    /// <summary>
+    /// Ожидание ввода с перерисовкой при изменении размера окна терминала.
+    /// Если в течение timeoutMs ввода не было — возвращает Tick (для автообновления).
+    /// </summary>
+    public static InputEvent WaitInputOrResize(Action redraw, int timeoutMs = -1)
     {
-        var (lastWidth, lastHeight) = (Console.WindowWidth, Console.WindowHeight);
+        UiSize.Sync();
+        var (lastWidth, lastHeight) = (UiSize.Width, UiSize.Height);
+        var started = Environment.TickCount64;
         while (true)
         {
             if (Console.KeyAvailable)
@@ -97,10 +103,14 @@ internal static class Interactive
             {
                 lastWidth = width;
                 lastHeight = height;
+                UiSize.Sync();
                 redraw();
             }
 
-            Thread.Sleep(100);
+            if (timeoutMs >= 0 && Environment.TickCount64 - started >= timeoutMs)
+                return new InputEvent(InputKind.Tick, ConsoleKey.None, '\0', 0, 0);
+
+            Thread.Sleep(30);
         }
     }
 

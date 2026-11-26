@@ -20,15 +20,19 @@ internal sealed class ScreenPainter
 
     public void Paint(string frame)
     {
-        var width = Console.WindowWidth;
-        var height = Console.WindowHeight;
+        var width = UiSize.Width;
+        var height = UiSize.Height;
         // последнюю строку окна не занимаем — иначе conhost прокрутит экран
         var targetLines = Math.Max(1, height - 1);
 
         var raw = frame.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
         var lines = new string[targetLines];
         for (var i = 0; i < targetLines; i++)
-            lines[i] = i < raw.Length ? raw[i] : "";
+        {
+            // страховка: строка длиннее окна перенеслась бы и сломала всю раскладку
+            var line = i < raw.Length ? raw[i] : "";
+            lines[i] = AnsiText.VisibleLength(line) > width - 1 ? AnsiText.Trunc(line, width - 1) : line;
+        }
 
         var full = _full || width != _lastWidth || height != _lastHeight;
         var builder = new StringBuilder("\x1b[?25l");

@@ -67,6 +67,30 @@ public class RacClusterProviderLiveTests
             _output.WriteLine($"  база '{b.Name}' ({b.Id})");
         Assert.NotEmpty(infobases);
         Assert.All(infobases, b => Assert.False(string.IsNullOrEmpty(b.Id), "записи без идентификатора — в список попал мусор (справка rac?)"));
-        // Ничего не убиваем — проверяем только чтение.
+
+        // Новые экраны — только чтение, на реальном кластере.
+        var connections = await provider.ListConnectionsAsync(clusters[0].Id);
+        _output.WriteLine($"Соединений: {connections.Count}");
+        Assert.All(connections, c => Assert.False(string.IsNullOrEmpty(c.Id) || string.IsNullOrEmpty(c.ProcessId)));
+
+        var processes = await provider.ListProcessesAsync(clusters[0].Id);
+        Assert.NotEmpty(processes);
+        _output.WriteLine($"Рабочих процессов: {processes.Count}, первый: {processes[0].Host}:{processes[0].Port} pid {processes[0].Pid}");
+        var processInfo = await provider.GetProcessInfoAsync(clusters[0].Id, processes[0].Id);
+        Assert.Equal(processes[0].Id, processInfo.Id);
+
+        var servers = await provider.ListServersAsync(clusters[0].Id);
+        Assert.NotEmpty(servers);
+        _output.WriteLine($"Рабочих серверов: {servers.Count}, первый: «{servers[0].Name}» ({servers[0].Get("agent-host")})");
+        var serverInfo = await provider.GetServerInfoAsync(clusters[0].Id, servers[0].Id);
+        Assert.Equal(servers[0].Id, serverInfo.Id);
+
+        var locks = await provider.ListLocksAsync(clusters[0].Id);
+        _output.WriteLine($"Блокировок: {locks.Count}");
+
+        var clusterInfo = await provider.GetClusterInfoAsync(clusters[0].Id);
+        Assert.Equal(clusters[0].Id, clusterInfo.Id);
+        _output.WriteLine($"Кластер «{clusters[0].Name}»: kill-problem-processes={clusterInfo.Get("kill-problem-processes")}, load-balancing-mode={clusterInfo.Get("load-balancing-mode")}");
+        // Ничего не меняем и не убиваем — проверяем только чтение.
     }
 }

@@ -1,0 +1,207 @@
+using OneCAdmin.Tui.Ui;
+using Xunit;
+
+namespace OneCAdmin.Tui.Tests;
+
+/// <summary>Инварианты отрисовки: все строки рамок и таблиц одинаковой видимой ширины, диалоги ведут себя по клавишам.</summary>
+public class RenderingTests
+{
+    private static DataTable.Column[] Columns =>
+    [
+        new("", 1),
+        new("Пользователь", 8),
+        new("База", 6),
+        new("Память", 6),
+    ];
+
+    private static DataTable SampleTable(int width, int rows = 3) =>
+        new(Theme.Header("Кластер") + Theme.Faint(" › Сеансы — 3"),
+            Columns,
+            Enumerable.Range(0, rows).Select(i => new[] { i == 1 ? "❯" : " ", $"Пользователь {i}", "UT", $"{i * 10}" }).ToList(),
+            Theme.Faint("подсказка"), 1, 0, 20, 2, false);
+
+    [Theory]
+    [InlineData(80)]
+    [InlineData(120)]
+    [InlineData(40)]
+    public void Table_lines_have_equal_visible_width_and_fit_window(int width)
+    {
+        var lines = SampleTable(width).Render(width).Split('\n');
+
+        // заголовок экрана, верх, шапка, разделитель, 3 строки, низ, подсказка
+        Assert.Equal(9, lines.Length);
+        var body = lines.Skip(1).Take(7).ToArray();
+        var tableWidth = AnsiText.VisibleLength(body[0]);
+        Assert.True(tableWidth <= width - 1, $"таблица шире окна: {tableWidth} > {width - 1}");
+        Assert.All(body, line => Assert.Equal(tableWidth, AnsiText.VisibleLength(line)));
+        Assert.True(body[0].StartsWith("\x1b[38;2;95;102;118m╭"), body[0]);
+        Assert.True(body[^1].Contains('╰'), body[^1]);
+    }
+
+    [Fact]
+    public void Table_selected_row_has_accent_background()
+    {
+        var table = SampleTable(100);
+        var lines = table.Render(100).Split('\n');
+
+        Assert.Contains("\x1b[48;2;" + Theme.AccentBg + "m", lines[5]); // выбранная строка
+        Assert.DoesNotContain("\x1b[48;2;" + Theme.AccentBg + "m", lines[4]);
+        Assert.Contains("❯", lines[5]);
+    }
+
+    [Fact]
+    public void Table_hit_testing_maps_header_and_rows()
+    {
+        var table = SampleTable(100);
+        table.Render(100);
+
+        Assert.Equal(0, table.HitColumn(2, 1));                                   // первая колонка начинается сразу после рамки
+        Assert.Equal(1, table.HitColumn(2, table.ColumnRanges[1].Start));
+        Assert.Equal(-1, table.HitColumn(2, 0));                                  // сама рамка
+        Assert.Equal(-1, table.HitColumn(3, 5));                                  // разделитель — не заголовок
+        Assert.Equal(0, table.HitRow(4));
+        Assert.Equal(2, table.HitRow(6));
+        Assert.Equal(-1, table.HitRow(7)); // нижняя граница
+        Assert.Equal(-1, table.HitRow(2)); // заголовок
+    }
+
+    [Theory]
+    [InlineData(44)]
+    [InlineData(70)]
+    public void Box_lines_have_equal_visible_width(int width)
+    {
+        var box = Box.Render("Заголовок", ["строка", "", Theme.Faint("подсказка")], width, Theme.Question);
+
+        Assert.Equal(5, box.Count);
+        Assert.All(box, line => Assert.Equal(width, AnsiText.VisibleLength(line)));
+        Assert.Contains("╭─", AnsiText.Slice(box[0], 0, 4));
+        Assert.Contains("Заголовок", box[0]);
+        Assert.Contains("╰", box[^1]);
+    }
+
+    [Fact]
+    public void Overlay_keeps_frame_lines_and_centers_dialog()
+    {
+        var frame = SampleTable(90).Render(90);
+        var dialog = new ConfirmDialog("Снять сеанс?", "Сеанс 12", DialogKind.Danger);
+
+        // окно 14 строк: кадр таблицы (9 строк) короче окна, диалог центрируется и выходит за кадр
+        var result = DialogOverlay.Apply(frame, dialog, 90, 14).Split('\n');
+        var original = frame.Split('\n');
+
+        Assert.Equal(dialog.Top + dialog.Height, result.Length); // кадр дополнен до низа диалога
+        Assert.Equal(original[0], result[0]);                    // строки выше диалога не тронуты
+        Assert.Contains("Снять сеанс?", result[dialog.Top]);
+        // внутри диалога: слева осталась часть таблицы, справа — тоже, ширина не уменьшилась
+        var overlaid = result[dialog.Top];
+        Assert.True(AnsiText.VisibleLength(overlaid) >= AnsiText.VisibleLength(original[dialog.Top]));
+        Assert.Equal(dialog.Width, AnsiText.VisibleLength(AnsiText.Slice(overlaid, dialog.Left, dialog.Left + dialog.Width)));
+        // под таблицей диалог продолжается: строки дополнены пробелами слева
+        Assert.Equal(dialog.Left, AnsiText.VisibleLength(AnsiText.Slice(result[^1], 0, dialog.Left)));
+    }
+
+    [Fact]
+    public void ConfirmDialog_options_by_keys_and_mouse()
+    {
+        var dialog = new ConfirmDialog("Title", "Body");
+        Assert.False(dialog.HandleKey(Key(ConsoleKey.UpArrow)));          // переключение не закрывает
+        Assert.True(dialog.HandleKey(Key(ConsoleKey.Enter)), "после ↑ выбран вариант 2 — Enter закрывает");
+        Assert.False(dialog.Result);
+
+        var yes = new ConfirmDialog("T", "B");
+        Assert.True(yes.HandleKey(Key(ConsoleKey.D1)));
+        Assert.True(yes.Result);
+
+        var no = new ConfirmDialog("T", "B");
+        no.Render(80);
+        Assert.True(no.HandleMouse(3, 3)); // строка «1  Да»: рамка + тело + пустая строка
+        Assert.True(no.Result);
+    }
+
+    [Fact]
+    public void SelectDialog_filters_and_selects()
+    {
+        var items = new[]
+        {
+            new SelectDialog<string>.Item("ut", "UT_TEST_DIV"),
+            new SelectDialog<string>.Item("ret", "Retail_23"),
+            new SelectDialog<string>.Item("kam", "Kamin_test"),
+        };
+        var dialog = new SelectDialog<string>("База", "Информационная база", items);
+        Type(dialog, "ret");
+        Assert.True(dialog.HandleKey(Key(ConsoleKey.Enter)));
+        Assert.Equal("ret", dialog.Result);
+
+        var escaped = new SelectDialog<string>("База", "Информационная база", items);
+        Type(escaped, "zzz");
+        Assert.False(escaped.HandleKey(Key(ConsoleKey.Escape)), "первый Esc очищает фильтр");
+        Assert.Null(escaped.Result);
+        Assert.True(escaped.HandleKey(Key(ConsoleKey.Escape)));
+        Assert.Null(escaped.Result);
+
+        var miss = new SelectDialog<string>("База", "Информационная база", items);
+        Type(miss, "zzz");
+        Assert.True(miss.HandleKey(Key(ConsoleKey.Enter)), "ничего не найдено — Enter закрывает без результата");
+        Assert.Null(miss.Result);
+    }
+
+    [Fact]
+    public void TextInputDialog_edits_validates_and_masks_secret()
+    {
+        var dialog = new TextInputDialog("Порт", "Порт агента", "1540", validate: v => int.TryParse(v, out _) ? null : "Не число")
+        {
+            Secret = true,
+        };
+        Assert.False(dialog.HandleKey(Key(ConsoleKey.Backspace)));
+        Assert.False(dialog.HandleKey(Key(ConsoleKey.Backspace)));
+        Assert.Equal("15", dialog.Value);
+        Assert.False(dialog.HandleKey(Text('8')));
+        Assert.Equal("158", dialog.Value);
+
+        Type(dialog, "x");
+        Assert.False(dialog.HandleKey(Key(ConsoleKey.Enter)), "ошибка валидации не закрывает");
+        Assert.Null(dialog.Result);
+
+        Assert.False(dialog.HandleKey(Key(ConsoleKey.Backspace)));
+        Assert.True(dialog.HandleKey(Key(ConsoleKey.Enter)));
+        Assert.Equal("158", dialog.Result);
+
+        // секрет не показывается в открытом виде
+        Assert.DoesNotContain("158", string.Join("\n", dialog.Render(80)));
+        Assert.Contains("●●●", string.Join("\n", dialog.Render(80)));
+    }
+
+    [Fact]
+    public void MessageDialog_closes_on_enter_and_click()
+    {
+        var message = new MessageDialog("Ошибка", "Не удалось подключиться к агенту", DialogKind.Danger);
+        message.Render(80);
+        Assert.True(message.HandleKey(Key(ConsoleKey.Enter)));
+
+        var other = new MessageDialog("Готово", "Сохранено", DialogKind.Success);
+        DialogOverlay.Apply("кадр", other, 80, 24); // геометрия рамки заполняется при отрисовке оверлея
+        Assert.True(other.HandleMouse(1, 1));
+        Assert.False(other.HandleMouse(-5, 1)); // клик мимо рамки
+    }
+
+    [Fact]
+    public void AnsiText_measures_and_cuts_by_visible_columns()
+    {
+        const string colored = "\x1b[1mAB\x1b[0mCD";
+        Assert.Equal(4, AnsiText.VisibleLength(colored));
+        Assert.Equal("\x1b[1mAB\x1b[0mC", AnsiText.Slice(colored, 0, 3));
+        Assert.Equal(7, AnsiText.VisibleLength(AnsiText.PadRight(colored, 7)));
+        Assert.Equal(3, AnsiText.VisibleLength(AnsiText.Trunc(colored, 3))); // «AB…»
+        Assert.Equal(new[] { "aa bb", "cc" }, AnsiText.Wrap("aa bb cc", 5));
+    }
+
+    private static InputEvent Key(ConsoleKey key) => new(InputKind.Key, key, '\0', 0, 0);
+    private static InputEvent Text(char ch) => new(InputKind.Key, ConsoleKey.None, ch, 0, 0);
+
+    /// <summary>Печатает текст по одному символу (так клавиши приходят в VT-режиме).</summary>
+    private static void Type(Dialog dialog, string text)
+    {
+        foreach (var ch in text)
+            Assert.False(dialog.HandleKey(Text(ch)));
+    }
+}
