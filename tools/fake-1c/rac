@@ -1,0 +1,19 @@
+#!/bin/bash
+# Фейковый rac: печатает консервированные ответы на команды 1cAdmin.
+# $1 — адрес ras (игнорируется), дальше — команда rac: "cluster list", ...
+data="$(dirname "$(readlink -f "$0")")/data"
+sub="${2:-}"; act="${3:-}"
+case "$sub/$act" in
+    cluster/list)     cat "$data/cluster_list.txt" ;;
+    cluster/info)     cat "$data/cluster_info.txt" ;;
+    session/*)        cat "$data/session_list.txt" ;;
+    infobase/list)    exit 0 ;;  # как на 8.3.27: пустой stdout -> fallback на summary list
+    infobase/summary) cat "$data/infobase_list.txt" ;;
+    connection/list)  cat "$data/connection_list.txt" ;;
+    lock/*)           cat "$data/lock_list.txt" ;;
+    process/info)     cat "$data/process_info.txt" ;;
+    process/*)        cat "$data/process_list.txt" ;;
+    server/list)      cat "$data/server_list.txt" ;;
+    server/info)      cat "$data/server_info.txt" ;;
+    *) : ;;  # на всё прочее — пустой вывод
+esac

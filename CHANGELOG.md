@@ -2,6 +2,72 @@
 
 Все заметные изменения проекта. Формат — по версиям/коммитам, от свежих к старым.
 
+## 26.11.2026 — deb-пакет и CI-сборка на GitHub
+
+- `tools/make-deb.sh` — сборка .deb из готового linux-x64 бинарника:
+  `/opt/1cadmin/1cadmin` + симлинк `/usr/bin/1cadmin` + man-страница,
+  зависимостей нет (self-contained). Версия — аргумент; права root:root
+  на CI даёт `dpkg-deb --root-owner-group`. Проверен в контейнере полным
+  циклом: сборка → dpkg -i → `1cadmin --smoke` → dpkg -r.
+- `.github/workflows/build.yml` — тесты + публикация win-x64/linux-x64 на
+  push/PR (артефакты), на тегах `v*` — Release с exe, бинарником и .deb.
+  Версия сборки попадает в метаданные (`-p:Version`).
+
+## 26.11.2026 — publish собирается под именем 1cadmin
+
+`AssemblyName=1cadmin` в csproj `OneCAdmin.Tui`: результаты публикации —
+`publish/1cadmin.exe` (Windows) и `publish/linux-x64/1cadmin` (Linux);
+пространства имён и каталоги исходников остались `OneCAdmin.*`.
+
+## 26.11.2026 — поддержка Linux
+
+Приложение собирается и работает на Linux (linux-x64, self-contained single-file
+~13 МБ). Проверено в Docker (ubuntu:24.04) сквозным `--smoke`-прогоном по всем
+экранам и запуском TUI в pty; на Windows регрессий нет (smoke на живом кластере).
+
+- `PlatformInstallation`: Discovery платформ на Linux — `/opt/1cv8/x86_64/<версия>/`
+  (и `/opt/1cv8/i386/`), `rac`/`ras` без расширения, предпочитается 64-битный каталог.
+- `RacClient`: P/Invoke `GetOEMCP` (kernel32) ограждён `IsWindows()`; на Linux
+  fallback-декодировка — UTF-8 (вывод rac там всегда в UTF-8, строгий UTF-8 и так
+  первый в `Decode`).
+- `Interactive`: Win32-режимы консоли (CaptureBaseMode/EnableMouseMode) —
+  no-op на не-Windows, мышь сразу через VT-SGR; Win32-fallback остаётся для
+  старого conhost.
+- `Program`: установка кодировок консоли — только на Windows (на Linux терминал
+  уже в UTF-8).
+- `csproj`: `InvariantGlobalization` — рантайм не требует libicu (в минимальных
+  системах её нет); код проверен: только Ordinal-сравнения и int/Version.Parse.
+
+Попутно найден и исправлен латентный баг (проявился бы и на Windows):
+`PropertyNameCaseInsensitive` в System.Text.Json по умолчанию **false** — конфиг,
+отредактированный руками в нижнем регистре (`"clusters"`, как в примере README),
+молча загружался пустым. Реальные конфиги не страдали, потому что их записывал сам
+`Save` (PascalCase). Теперь сопоставление имён нечувствительно к регистру;
+регрессионный тест в `ConfigStoreTests`.
+
+Для сквозной проверки без платформы 1С добавлен `tools/fake-1c/`: фейковые `rac`
+(консервированные ответы из тестовых сэмплов) и `ras` (слушатель порта), сценарий
+в README («Проверка на Linux без платформы 1С»).
+
+Ограничения Linux-версии: мышь и клавиатура — через VT-последовательности (любой
+современный эмулятор терминала; Win32-fallback для conhost не нужен); лечение
+«грязного» VT-режима и QuickEdit-настройки Windows не применяются.
+
+В контейнере ubuntu:24.04 установлены и реальные утилиты rac/ras 8.3.17.1549
+из deb-дистрибутива: ras открывает порт как ждёт `RasGateway`, rac возвращает
+структурированные ошибки, Discovery видит обе платформы. Неожиданности: rac/ras
+лежат в пакете `1c-enterprise83-server` (не в common), libicu46 bundled там же,
+из системного нужна только `libtcmalloc-minimal4`. Сообщения об ошибках очищены
+от «.exe» (rac/ras на Linux без расширения).
+
+Установка утилит автоматизирована: `tools/install-rac-ras.sh deb64_*.tar.gz` —
+распаковка common+server мимо dpkg, удаление демонов, системная зависимость,
+самопроверка (ldd + запуск). Каждая версия кладётся в отдельный каталог
+`/opt/1cv8/x86_64/<версия>/` — версии соседствуют без перезатирания (в отличие
+от «официальной» установки debs в общий `/opt/1C/v8.3/x86_64`). Идемпотентен;
+проверен в контейнере «с нуля», повторным запуском и работой ras после удаления
+общего каталога. Сценарии — в README («Проверка на Linux»).
+
 ## 26.11.2026 — trimming: publish-экзешник 34 → ~12 МБ
 
 `PublishTrimmed` в csproj `OneCAdmin.Tui` (влияет только на `dotnet publish`):

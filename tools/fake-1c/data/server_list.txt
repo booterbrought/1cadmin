@@ -1,0 +1,5 @@
+server                                    : 5a1b2c3d-1111-2222-3333-444444444444
+name                                      : srv1
+host                                      : srv1
+port                                      : 1560
+

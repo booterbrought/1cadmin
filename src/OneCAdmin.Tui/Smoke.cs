@@ -8,7 +8,7 @@ using OneCAdmin.Tui.Ui;
 namespace OneCAdmin.Tui;
 
 /// <summary>
-/// Режим без терминала: OneCAdmin.Tui.exe --smoke &lt;папка&gt; — проходит все экраны
+/// Режим без терминала: 1cadmin --smoke &lt;папка&gt; — проходит все экраны
 /// на реальном кластере из конфига (запускает ras/rac) и раскладывает кадры в *.ansi,
 /// плюс smoke.log. Ничего не меняет в кластере — только чтение.
 /// </summary>
@@ -24,7 +24,7 @@ internal static class Smoke
         UiSize.Set(132, 30);
         var platforms = PlatformInstallation.Discover();
         var config = ConfigStore.Load();
-        log.AppendLine($"платформ: {platforms.Count}; кластеров в конфиге: {config.Clusters.Count}");
+        log.AppendLine($"платформ: {platforms.Count}; конфиг: {ConfigStore.DefaultPath}; кластеров: {config.Clusters.Count}");
 
         var connection = config.Clusters.FirstOrDefault();
         if (connection is null)

@@ -15,11 +15,11 @@ public sealed class RacClient
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
 
-    // rac.exe пишет в OEM-кодировку консоли (CP866 на русской Windows),
-    // поэтому читаем сырые байты: сначала пробуем UTF-8 (на случай будущих
-    // версий), при невалидной последовательности — OEM-кодировку системы.
+    // rac пишет в OEM-кодировку консоли Windows (CP866 на русской системе),
+    // поэтому читаем сырые байты: сначала пробуем UTF-8 (на Linux rac всегда
+    // в UTF-8 локали), при невалидной последовательности — OEM-кодировку системы.
     private static readonly UTF8Encoding Utf8Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-    private static readonly Lazy<Encoding> OemEncoding = new(() => Encoding.GetEncoding((int)GetOemCodePage()));
+    private static readonly Lazy<Encoding> OemEncoding = new(CreateFallbackEncoding);
 
     private readonly string _racPath;
 
@@ -58,14 +58,14 @@ public sealed class RacClient
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             process.Kill(entireProcessTree: true);
-            throw new RacException($"Превышен таймаут выполнения rac.exe ({DefaultTimeout.TotalSeconds} с): {arguments}");
+            throw new RacException($"Превышен таймаут выполнения rac ({DefaultTimeout.TotalSeconds} с): {arguments}");
         }
 
         var stdout = Decode(await stdoutTask);
         var stderr = Decode(await stderrTask);
 
         if (process.ExitCode != 0)
-            throw new RacException($"rac.exe завершился с кодом {process.ExitCode}: {Combine(stdout, stderr)}");
+            throw new RacException($"rac завершился с кодом {process.ExitCode}: {Combine(stdout, stderr)}");
 
         if (stdout.TrimStart().StartsWith("Ошибка", StringComparison.Ordinal))
             throw new RacException(Combine(stdout, stderr));
@@ -100,6 +100,14 @@ public sealed class RacClient
         if (!string.IsNullOrWhiteSpace(stdout)) parts.Add(stdout.Trim());
         if (!string.IsNullOrWhiteSpace(stderr)) parts.Add(stderr.Trim());
         return string.Join("\n", parts);
+    }
+
+    private static Encoding CreateFallbackEncoding()
+    {
+        if (!OperatingSystem.IsWindows())
+            return new UTF8Encoding(false); // на Linux fallback не нужен — вывод в UTF-8
+
+        return Encoding.GetEncoding((int)GetOemCodePage());
     }
 
     [DllImport("kernel32.dll", EntryPoint = "GetOEMCP")]

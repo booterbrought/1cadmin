@@ -1,0 +1,10 @@
+{
+  "clusters": [
+    {
+      "name": "Фейк",
+      "agentHost": "localhost",
+      "agentPort": 1540,
+      "platformVersion": "8.3.27.1936"
+    }
+  ]
+}

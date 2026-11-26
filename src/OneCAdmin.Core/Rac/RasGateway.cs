@@ -75,7 +75,7 @@ public sealed class RasGateway : IDisposable
             if (process.HasExited)
                 output += $"\n(process exited with code {process.ExitCode})";
             gateway.Dispose();
-            throw new RacException($"ras.exe не открыл порт {localPort}. Вывод:\n{output}");
+            throw new RacException($"ras не открыл порт {localPort}. Вывод:\n{output}");
         }
 
         return gateway;

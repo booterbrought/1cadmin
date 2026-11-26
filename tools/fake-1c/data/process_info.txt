@@ -1,0 +1,10 @@
+process              : a1307921-9df7-40e9-a4f5-464e8bf310ad
+host                 : mmr
+port                 : 1560
+pid                  : 16308
+is-enable            : yes
+running              : yes
+started-at           : 2026-11-16T14:50:24
+use                  : used
+available-perfomance : 100
+

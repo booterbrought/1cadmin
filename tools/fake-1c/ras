@@ -1,0 +1,15 @@
+#!/bin/bash
+# Фейковый ras: открывает порт из --port=N (его ждёт 1cAdmin перед работой)
+# и висит, пока его не убьют. Протокол RAS не имитирует — общение с ras
+# в 1cAdmin сводится к запуску rac с адресом ras, а rac тоже подменён.
+port=""
+for a in "$@"; do
+    case "$a" in
+        --port=*) port="${a#--port=}";;
+    esac
+done
+if [ -z "$port" ]; then
+    echo "usage: ras cluster <host:port> --port=N" >&2
+    exit 1
+fi
+exec nc -lk -p "$port"

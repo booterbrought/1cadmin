@@ -1,0 +1,7 @@
+cluster                                   : 4cc01e06-4109-43b6-b3be-858f428de828
+host                                      : mmr
+port                                      : 1541
+name                                      : "Типа кластер"
+expiration-timeout                        : 60
+restart-schedule                          :
+

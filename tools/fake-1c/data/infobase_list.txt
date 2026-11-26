@@ -1,0 +1,24 @@
+infobase                                  : 4f9a457f-a892-4461-806e-e11393a71ef8
+name                                      : Розница
+descr                                     : "Рабочая база"
+dbms                                      : MSSQL
+db-server                                 : db01
+db-name                                   : retail23
+db-user                                   : sa
+sessions-deny                             : 0
+scheduled-jobs-deny                       : 0
+security-level                            : 0
+license-distribution                      : 0
+
+infobase                                  : 7c2a6f4d-8e11-4f02-9b3a-c5d6e7f80911
+name                                      : Учёт
+descr                                     : "Тестовая база"
+dbms                                      : PostgreSQL
+db-server                                 : db02
+db-name                                   : uchet_test
+db-user                                   : postgres
+sessions-deny                             : 0
+scheduled-jobs-deny                       : 0
+security-level                            : 0
+license-distribution                      : 0
+

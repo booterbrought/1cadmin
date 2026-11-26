@@ -1,0 +1,20 @@
+process              : a1307921-9df7-40e9-a4f5-464e8bf310ad
+host                 : mmr
+port                 : 1560
+pid                  : 16308
+is-enable            : yes
+running              : yes
+started-at           : 2026-11-16T14:50:24
+use                  : used
+available-perfomance : 100
+
+process              : bb11cc22-33dd-44ee-55ff-66778899aabb
+host                 : srv2
+port                 : 1561
+pid                  : 16400
+is-enable            : yes
+running              : yes
+started-at           : 2026-11-16T15:00:00
+use                  : used
+available-perfomance : 90
+

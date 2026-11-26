@@ -1,0 +1,27 @@
+cluster                                   : 4cc01e06-4109-43b6-b3be-858f428de828
+agent-version                             : 8.3.27.1936
+host                                      : mmr
+port                                      : 1641
+name                                      : "Типа кластер"
+expiration-timeout                        : 60
+lifetime-limit                            : 0
+max-memory-size                           : 0
+max-memory-size-is-percent                : 0
+security-level                            : 0
+session-fault-tolerance-level             : 0
+errors-count-threshold                    : 0
+dump-type                                 : 0
+dump-in-log                               : 0
+scheduled-jobs-deny                       : off
+sessions-deny                             : off
+restart-schedule                          :
+external-connection-required              : off
+secure-connection                         : off
+kill-by-external-connection               : off
+kill-by-scheduler                         : off
+kill-empty-process                        : yes
+active-users                              : 2
+sessions                                  : 2
+connections                               : 3
+processes                                 : 1
+

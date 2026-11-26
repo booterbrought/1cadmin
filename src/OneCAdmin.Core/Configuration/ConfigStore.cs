@@ -43,6 +43,9 @@ public static class ConfigStore
     }
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    // Имена в конфиге могут быть отредактированы руками в любом регистре
+    // (в README — "clusters", Save пишет "Clusters"): сопоставляем нечувствительно.
+    PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(AppConfig))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;

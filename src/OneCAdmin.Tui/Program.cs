@@ -22,9 +22,13 @@ internal static class Program
             return;
         }
 
-        // Кириллица: вывод и ввод консоли в UTF-8 (вывод rac.exe декодируется отдельно, см. RacClient).
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
-        Console.InputEncoding = System.Text.Encoding.UTF8;
+        // Кириллица: вывод и ввод консоли в UTF-8 (вывод rac декодируется отдельно,
+        // см. RacClient). На Linux терминал уже в UTF-8 — переустановка не нужна.
+        if (OperatingSystem.IsWindows())
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            Console.InputEncoding = System.Text.Encoding.UTF8;
+        }
         ScreenBuffer.EnableVirtualTerminal();
 
         // Исходный режим консоли: лечим VT-ввод, оставшийся от незавершённого запуска,
@@ -47,7 +51,7 @@ internal static class Program
             var platforms = PlatformInstallation.Discover();
             if (platforms.Count == 0)
             {
-                Console.Error.WriteLine("Не найдено ни одной установленной платформы 1С (нужен rac.exe/ras.exe).");
+                Console.Error.WriteLine("Не найдено ни одной установленной платформы 1С (нужны утилиты rac/ras).");
                 return;
             }
 

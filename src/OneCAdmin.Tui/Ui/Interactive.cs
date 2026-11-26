@@ -42,12 +42,17 @@ internal static class Interactive
     private static uint _baseMode;
     private static bool _baseModeCaptured;
 
+    private static readonly bool IsWindows = OperatingSystem.IsWindows();
+
     /// <summary>
     /// Запоминает исходный режим консольного ввода и лечит "грязную" консоль:
     /// если VT-ввод остался включённым от прошлого незавершённого запуска — выключает.
+    /// На Linux/macOS Win32-режимов нет — ничего не делаем.
     /// </summary>
     public static void CaptureBaseMode()
     {
+        if (!IsWindows)
+            return;
         if (!Native.GetConsoleMode(out var mode))
             return;
         _baseModeCaptured = true;
@@ -68,6 +73,15 @@ internal static class Interactive
 
     public static uint EnableMouseMode()
     {
+        if (!IsWindows)
+        {
+            // Linux/macOS: консольных режимов нет, SGR-мышь приходит через обычный
+            // stdin — терминал шлёт её как VT-последовательности после ?1000h/?1006h.
+            _modeSetOk = true;
+            _vtInput = true;
+            return 0;
+        }
+
         Native.EnableMouseInput(out var saved, out var ok, out var vt);
         _modeSetOk = ok;
         _vtInput = ok && vt;

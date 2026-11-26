@@ -1,0 +1,32 @@
+session                          : 36d130d8-927d-4fb4-8190-8a62e7845b5e
+session-id                       : 12
+infobase                         : 4f9a457f-a892-4461-806e-e11393a71ef8
+connection                       : 00000000-0000-0000-0000-000000000000
+process                          : 00000000-0000-0000-0000-000000000000
+user-name                        : Непитаев Дмитрий Викторович
+host                             : ts1
+app-id                           : 1CV8
+locale                           : ru_RU
+started-at                       : 2026-09-09T10:24:16
+last-active-at                   : 2026-09-09T20:52:58
+hibernate                        : yes
+blocked-by-dbms                  : 0
+blocked-by-ls                    : 0
+bytes-all                        : 6139582
+db-proc-info                     :
+
+session                          : 11111111-2222-3333-4444-555555555555
+session-id                       : 13
+infobase                         : 4f9a457f-a892-4461-806e-e11393a71ef8
+user-name                        : Another User
+host                             : srv2
+app-id                           : COMConnector
+locale                           : ru_RU
+started-at                       : 2026-09-10T08:00:00
+last-active-at                   : 2026-09-10T08:05:00
+hibernate                        : no
+blocked-by-dbms                  : 42
+blocked-by-ls                    : 7
+bytes-all                        : 100
+db-proc-info                     :
+

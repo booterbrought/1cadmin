@@ -1,0 +1,20 @@
+connection     : 44c8f6fc-de56-4ec7-8183-c5772092a1d6
+conn-id        : 123
+host           : ts1
+process        : a1307921-9df7-40e9-a4f5-464e8bf310ad
+infobase       : 4f9a457f-a892-4461-806e-e11393a71ef8
+application    : "1CV8"
+connected-at   : 2026-11-25T10:00:21
+session-number : 17
+blocked-by-ls  : 0
+
+connection     : 88e5a2b1-3c44-4d55-8f66-9a0b1c2d3e4f
+conn-id        : 124
+host           : ts1
+process        : a1307921-9df7-40e9-a4f5-464e8bf310ad
+infobase       : 7c2a6f4d-8e11-4f02-9b3a-c5d6e7f80911
+application    : "COMConnector"
+connected-at   : 2026-11-25T11:30:00
+session-number : 0
+blocked-by-ls  : 0
+

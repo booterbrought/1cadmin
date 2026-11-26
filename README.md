@@ -4,10 +4,6 @@
 рабочие процессы и серверы, параметры кластера. Поддерживает одновременно несколько
 версий платформы 1С.
 
-Интерфейс — в духе Claude Code: скруглённые рамки, попапы-диалоги поверх таблицы
-с вариантами по клавишам `1`/`2`, мышь и клавиатура одновременно, своя палитра
-с мягким лавандовым акцентом. Отрисовка диффом по строкам — без мигания.
-
 | | |
 |---|---|
 | ![Меню кластера](docs/preview-hub.png) | ![Сеансы](docs/preview-sessions.png) |
@@ -17,8 +13,6 @@
 | | |
 |---|---|
 | ![Информационные базы](docs/preview-infobases.png) | ![Блокировки](docs/preview-locks.png) |
-
-*Кадры отрисованы тестами предпросмотра (см. «Разработка»), а не сняты с терминала.*
 
 ## Что умеет
 
@@ -76,11 +70,11 @@
 ```
 
 - `OneCAdmin.Core.Platform.PlatformInstallation` находит установленные платформы
-  (каталоги вида `8.3.17.1549` в Program Files);
-- `RasGateway` поднимает `ras.exe` как дочерний процесс на случайном порту и гасит
+  (каталоги вида `8.3.17.1549` в Program Files на Windows, в `/opt/1cv8/x86_64/` на Linux);
+- `RasGateway` поднимает `ras` как дочерний процесс на случайном порту и гасит
   его при выходе — **ничего устанавливать на сервере не нужно**;
-- `RacClient` выполняет команды `rac.exe` той же версии и декодирует вывод
-  (OEM-кодировка CP866 → UTF-8);
+- `RacClient` выполняет команды `rac` той же версии и декодирует вывод
+  (Windows: OEM-кодировка CP866 → UTF-8; Linux: UTF-8 локали);
 - `RacVersionProbe` подбирает платформу, совместимую с сервером (версия ras обязана
   совпадать с версией кластера);
 - `IClusterProvider` — абстракция провайдера; в будущем — собственный клиент
@@ -99,7 +93,8 @@
 - `ListScreen<T>` — база экранов-списков: навигация, сортировка, статус-строка
   с индикатором загрузки;
 - `Interactive` — единый конвейер ввода: клавиатура (в VT-режиме стрелки и `Enter`
-  разбираются вручную), мышь (SGR-последовательности, с Win32-fallback);
+  разбираются вручную), мышь (SGR-последовательности; на Windows есть fallback
+  на Win32-события для старого conhost);
 - `ScreenPainter` — построчный дифф-рендер: обновляются только изменившиеся строки.
 
 ## Сборка и запуск
@@ -116,15 +111,24 @@ dotnet run --project src/OneCAdmin.Tui
 dotnet publish src/OneCAdmin.Tui -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:EnableCompressionInSingleFile=true -o publish
-# запуск: publish\OneCAdmin.Tui.exe
+# запуск: publish\1cadmin.exe
+
+# то же для Linux (~13 МБ, ELF):
+dotnet publish src/OneCAdmin.Tui -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish/linux-x64
+# запуск: ./publish/linux-x64/1cadmin
 ```
 
-Для сборки нужен .NET 8 SDK; для запуска publish-версии — ничего.
-Нужна Windows и установленная платформа 1С (берутся `rac.exe`/`ras.exe` нужной версии).
+Для сборки нужен .NET 8 SDK; для запуска publish-версии — ничего (libicu тоже
+не нужна: глобализация инвариантная). Нужен любой из Windows/Linux и установленная
+платформа 1С (Windows — `rac.exe`/`ras.exe` в Program Files\1cv8; Linux —
+`rac`/`ras` в `/opt/1cv8/x86_64/<версия>/`). Терминал — любой с поддержкой
+VT-последовательностей (Windows Terminal, gnome-terminal, kitty, ssh-сессия).
 
 ## Конфигурация
 
-`%APPDATA%\1cAdmin\config.json`:
+`%APPDATA%\1cAdmin\config.json` (Linux: `~/.config/1cAdmin/config.json`);
 
 ```json
 {
@@ -169,6 +173,64 @@ dotnet test
 исходный при выходе, включая `Ctrl+C`. Если предыдущий запуск завершился аварийно и
 оставил режим включённым, следующий запуск восстанавливает его сам.
 
+## Установка (Linux, .deb)
+
+Сборка пакета из готового бинарника — `tools/make-deb.sh`; на CI собирается
+автоматически (см. «Сборка на GitHub»). Ручной путь:
+
+```bash
+dotnet publish src/OneCAdmin.Tui -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish/linux-x64
+tools/make-deb.sh publish/linux-x64/1cadmin 0.3.0 dist
+sudo dpkg -i dist/1cadmin_0.3.0_amd64.deb
+```
+
+В пакете: `/opt/1cadmin/1cadmin`, симлинк `/usr/bin/1cadmin`, man-страница.
+Зависимостей от .NET нет (рантайм внутри); rac/ras платформы 1С ставятся
+отдельно (`tools/install-rac-ras.sh`).
+
+## Утилиты rac/ras платформы 1С
+
+### Проверка на Linux без платформы 1С
+
+`tools/fake-1c/` — фейковая «платформа» (`rac` с консервированными ответами на все
+команды провайдера, `ras` — слушатель порта) для сквозного прогона `--smoke` в
+контейнере: Discovery Linux-путей, запуск процессов, UTF-8, все экраны.
+
+```bash
+docker run -d --name 1ca-linux -v "$PWD:/work" ubuntu:24.04 sleep infinity
+docker exec 1ca-linux bash -c "apt-get update -qq && apt-get install -y -qq netcat-openbsd"
+docker exec 1ca-linux /work/tools/fake-1c/install.sh
+dotnet publish src/OneCAdmin.Tui -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish/linux-x64
+docker exec 1ca-linux /work/publish/linux-x64/1cadmin --smoke /work/build/linux-smoke
+# в build/linux-smoke: smoke.log + кадры *.ansi
+```
+
+Реальные `rac`/`ras` без установки платформы (проверено на 8.3.17.1549) —
+скриптом `tools/install-rac-ras.sh` на целевой линукс-машине:
+
+```bash
+bash tools/install-rac-ras.sh deb64_8_3_17_1549.tar.gz
+# → rac/ras 8.3.17.1549 в /opt/1cv8/x86_64/8.3.17.1549, демонов ragent/rmngr/rphost нет
+```
+
+Скрипт распаковывает пакеты `common`+`server` мимо dpkg (rac/ras лежат в
+`server`!), удаляет демонов, ставит единственную системную зависимость
+`libtcmalloc-minimal4` (libicu46 bundled в server-пакете) и проверяет
+результат. Каждая версия кладётся в **свой** каталог `/opt/1cv8/x86_64/<версия>/`
+— версии соседствуют, ничего не перезатирается (debs «официально» пишут в общий
+каталог и конфликтуют). Запуск повторно безопасен.
+
+## Сборка на GitHub
+
+`.github/workflows/build.yml`: на push в master/main и на PR — тесты и публикация
+win-x64 + linux-x64 (артефакты в Actions), на тегах `v*` — то же плюс
+сборка .deb и GitHub Release со всеми файлами. Версия берётся из тега
+(`v0.3.0` → `0.3.0`), вне тегов — `0.3.0-g<коммит>`.
+
 ## Замечания по версиям платформы
 
 - Версия ras обязана совпадать с версией кластера.
@@ -192,6 +254,8 @@ dotnet test
 - [x] v0.2: информационные базы — свойства и редактирование
 - [x] v0.3: собственные попапы и стиль интерфейса, соединения, блокировки и режим
   обслуживания, рабочие процессы, серверы, параметры кластера, автообновление
+- [x] Linux: публикация linux-x64, Discovery платформ в /opt/1cv8, VT-ввод без
+  Win32; IL-триммер (publish ~12 МБ), инвариантная глобализация (без libicu)
 - [ ] Массовое снятие сеансов (фильтры, множественный выбор), журнал действий
 - [ ] Требования назначения, профили безопасности, лимиты ресурсов
 - [ ] Собственный клиент протокола RAS (убрать зависимость от rac.exe)

@@ -49,4 +49,37 @@ public class ConfigStoreTests
         var config = ConfigStore.Load(path);
         Assert.Empty(config.Clusters);
     }
+
+    [Fact]
+    public void Load_LowercaseKeys_LoadsClusters()
+    {
+        // Регрессия: PropertyNameCaseInsensitive по умолчанию false — конфиг,
+        // отредактированный руками в нижнем регистре (как в README), молча грузился пустым.
+        var path = Path.Combine(Path.GetTempPath(), "1cAdmin-tests", Guid.NewGuid().ToString("N") + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path,
+            """
+            {
+              "clusters": [
+                {
+                  "name": "Фейк",
+                  "agentHost": "localhost",
+                  "agentPort": 1540,
+                  "platformVersion": "8.3.27.1936"
+                }
+              ]
+            }
+            """);
+        try
+        {
+            var config = ConfigStore.Load(path);
+            var cluster = Assert.Single(config.Clusters);
+            Assert.Equal("Фейк", cluster.Name);
+            Assert.Equal(1540, cluster.AgentPort);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

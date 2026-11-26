@@ -1,0 +1,105 @@
+name: build
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # создание Release на тегах (gh release create)
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ matrix.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ matrix.os }}-
+
+      # VERSION: из тега v1.2.3 → 1.2.3, иначе 0.3.0-g<коммит>
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.3.0-g${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test
+        run: dotnet test
+
+      # PublishTrimmed/InvariantGlobalization уже в csproj; версия кладётся
+      # в метаданные сборки, чтобы её показывали --info/свойства файла.
+      - name: Publish
+        run: >
+          dotnet publish src/OneCAdmin.Tui -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:Version=${{ env.VERSION }}
+          -o publish/${{ matrix.rid }}
+
+      - name: Build deb
+        if: matrix.rid == 'linux-x64'
+        run: tools/make-deb.sh publish/linux-x64/1cadmin "$VERSION" dist
+
+      - name: Stage artifacts
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          if [ "${{ matrix.rid }}" = "win-x64" ]; then
+            cp publish/win-x64/1cadmin.exe artifacts/
+          else
+            cp publish/linux-x64/1cadmin artifacts/
+            cp dist/*.deb artifacts/
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1cadmin-${{ matrix.rid }}
+          path: artifacts/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 1cadmin-*
+          merge-multiple: true
+          path: release
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          --title "1cAdmin $GITHUB_REF_NAME"
+          --generate-notes
+          release/*

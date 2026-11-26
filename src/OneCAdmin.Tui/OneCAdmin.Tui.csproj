@@ -9,10 +9,17 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Публикуется и запускается под коротким именем 1cadmin (1cadmin.exe),
+         исходные каталоги и пространства имён остаются OneCAdmin.* -->
+    <AssemblyName>1cadmin</AssemblyName>
+    <RootNamespace>OneCAdmin.Tui</RootNamespace>
     <!-- Публикация самодостаточным exe: IL-триммер уменьшает её с ~34 до ~12 МБ.
          Влияет только на dotnet publish; конфиг сериализуется source-gen-контекстом
          (см. ConfigStore), поэтому рефлексии для триммера в проекте нет. -->
     <PublishTrimmed>true</PublishTrimmed>
+    <!-- Инвариантная глобализация: не тянем libicu (на минимальных линукс-системах
+         её нет); в коде только Ordinal-сравнения и int/Version.Parse — проверено. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
