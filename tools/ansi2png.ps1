@@ -1,10 +1,14 @@
 # Превращает кадры терминала с ANSI-цветом (*.ansi, построчно) в PNG —
 # чтобы смотреть интерфейс без терминала. Кадры генерирует tests/OneCAdmin.Tui.Tests/PreviewTests.cs.
 #
-#   powershell -File tools\ansi2png.ps1 -InputDir "$env:TEMP\1cadmin_preview" [-FontSize 18]
+#   powershell -File tools\ansi2png.ps1 -InputDir "$env:TEMP\1cadmin_preview" [-FontSize 18] [-Font "Terminess Nerd Font Mono"]
 param(
     [Parameter(Mandatory = $true)][string]$InputDir,
-    [int]$FontSize = 18
+    [int]$FontSize = 18,
+    # $FontName, а не $Font: в PowerShell переменные регистронезависимы —
+    # $Font столкнулась бы с локальной $font ниже.
+    [string]$FontName = 'Terminess Nerd Font Mono',
+    [double]$LineHeight = 1.2
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -59,13 +63,15 @@ function New-Brush($rgb) {
 }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-$font = New-Object System.Drawing.Font('Consolas', $FontSize, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-$fontBold = New-Object System.Drawing.Font('Consolas', $FontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$font = New-Object System.Drawing.Font($FontName, $FontSize, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+$fontBold = New-Object System.Drawing.Font($FontName, $FontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
 $probe = New-Object System.Drawing.Bitmap(10, 10)
 $pg = [System.Drawing.Graphics]::FromImage($probe)
 $fmt = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
 $cellW = [int][Math]::Ceiling($pg.MeasureString('M', $font, 10000, $fmt).Width) + 1
-$cellH = [int][Math]::Ceiling($font.GetHeight($pg)) + 6
+$fontH = [int][Math]::Ceiling($font.GetHeight($pg))
+$cellH = [int][Math]::Ceiling($fontH * $LineHeight)
+$dy = [int][Math]::Floor(($cellH - $fontH) / 2)   # текст по центру строки
 $pg.Dispose(); $probe.Dispose()
 $pad = 12
 $defaultBg = [System.Drawing.Color]::FromArgb(12, 12, 12)
@@ -98,7 +104,7 @@ Get-ChildItem -Path $InputDir -Filter *.ansi | ForEach-Object {
                 # РїРѕ РѕРґРЅРѕРјСѓ СЃРёРјРІРѕР»Сѓ РІ С‚РѕС‡РЅРѕР№ РєРѕР»РѕРЅРєРµ: GDI+ РЅРµС‚РѕС‡РЅРѕ СЂР°СЃСЃС‚Р°РІР»СЏРµС‚ РїСЂРѕР±РµР»С‹ РІ С†РµР»СЊРЅРѕР№ СЃС‚СЂРѕРєРµ
                 for ($k = 0; $k -lt $r.Text.Length; $k++) {
                     $cx = $x + $k * $cellW
-                    $g.DrawString([string]$r.Text[$k], $f, $brush, [single]$cx, [single]($top + 3), $fmt)
+                    $g.DrawString([string]$r.Text[$k], $f, $brush, [single]$cx, [single]($top + $dy), $fmt)
                 }
                 $brush.Dispose()
             }

@@ -106,8 +106,9 @@ internal class SessionsScreen : ListScreen<SessionInfo>
     private static string UserName(SessionInfo session) =>
         string.IsNullOrEmpty(session.UserName) ? "(без имени)" : session.UserName;
 
-    /// <summary>Все свойства сеанса, сгруппованные по смыслу; пустые не показываются.</summary>
-    private List<PropertiesDialog.Row> Details(SessionInfo s)
+    /// <summary>Все свойства сеанса, сгруппованные по смыслу; пустые не показываются.
+    /// internal — используется тестами превью.</summary>
+    internal List<PropertiesDialog.Row> Details(SessionInfo s)
     {
         var rows = new List<PropertiesDialog.Row> { PropertiesDialog.Row.Section("Сеанс") };
         Add(rows, "Номер", s.SessionNumber);

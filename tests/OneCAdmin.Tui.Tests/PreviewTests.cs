@@ -140,6 +140,14 @@ public class PreviewTests
         AssertFits(error);
         Save("07_error_over_sessions", error);
 
+        // подробности сеанса: реальный PropertiesDialog с секциями (Enter в списке сеансов)
+        var detailSession = Sessions().First(s => s.BlockedByDbms > 0);
+        var details = DialogOverlay.Apply(frame,
+            new PropertiesDialog($"Сеанс {detailSession.SessionNumber}: {detailSession.UserName}", sessions.Details(detailSession)),
+            UiSize.Width, UiSize.Height);
+        AssertFits(details);
+        Save("13_session_details", details);
+
         var info = new Dictionary<string, string>
         {
             ["infobase"] = Retail,
