@@ -19,7 +19,6 @@ public sealed class RacClient
     // поэтому читаем сырые байты: сначала пробуем UTF-8 (на Linux rac всегда
     // в UTF-8 локали), при невалидной последовательности — OEM-кодировку системы.
     private static readonly UTF8Encoding Utf8Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-    private static readonly Lazy<Encoding> OemEncoding = new(CreateFallbackEncoding);
 
     private readonly string _racPath;
 
@@ -73,7 +72,12 @@ public sealed class RacClient
         return stdout;
     }
 
-    internal static string Decode(byte[] bytes)
+    internal static string Decode(byte[] bytes) => Decode(bytes, CreateFallbackEncoding());
+
+    /// <summary>Декодирует с явным фолбэком — для тестов: системный OEM CP зависит
+    /// от машины (на английской Windows это 437, не 866), поэтому тест CP866-ветки
+    /// не должен опираться на окружение.</summary>
+    internal static string Decode(byte[] bytes, Encoding fallback)
     {
         if (bytes.Length == 0)
             return string.Empty;
@@ -83,7 +87,7 @@ public sealed class RacClient
         }
         catch (DecoderFallbackException)
         {
-            return OemEncoding.Value.GetString(bytes);
+            return fallback.GetString(bytes);
         }
     }
 

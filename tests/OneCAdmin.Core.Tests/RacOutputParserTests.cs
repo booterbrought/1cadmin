@@ -1,3 +1,4 @@
+using System.Text;
 using OneCAdmin.Core.Rac;
 using Xunit;
 
@@ -102,12 +103,17 @@ public class RacOutputParserTests
     [Fact]
     public void Decodes_oem_cp866_output_of_rac()
     {
-        // Реальные байты вывода rac.exe (CP866): "Непитаев Дмитрий Викторович"
+        // Реальные байты вывода rac.exe (CP866): "Непитаев Дмитрий Викторович".
+        // Фолбэк передаём явно: системный OEM CP зависит от машины (на английской
+        // Windows / GitHub-раннерах это 437, на Linux фолбэк — UTF-8).
         byte[] cp866 = [0x8d, 0xa5, 0xaf, 0xa8, 0xe2, 0xa0, 0xa5, 0xa2, 0x20,
                          0x84, 0xac, 0xa8, 0xe2, 0xe0, 0xa8, 0xa9, 0x20,
                          0x82, 0xa8, 0xaa, 0xe2, 0xae, 0xe0, 0xae, 0xa2, 0xa8, 0xe7];
 
-        Assert.Equal("Непитаев Дмитрий Викторович", RacClient.Decode(cp866));
+        // CodePagesEncodingProvider.GetEncoding работает без регистрации провайдера
+        var cp866Encoding = CodePagesEncodingProvider.Instance.GetEncoding(866)
+                            ?? throw new InvalidOperationException("CodePagesEncodingProvider не отдал CP866");
+        Assert.Equal("Непитаев Дмитрий Викторович", RacClient.Decode(cp866, cp866Encoding));
         Assert.Equal("utf-8 байты", RacClient.Decode("utf-8 байты"u8.ToArray())); // UTF-8 не ломаем
         Assert.Equal("", RacClient.Decode([]));
     }
