@@ -23,13 +23,24 @@ internal abstract class ListScreen<T>
     private long _statusUntil;
     private string _refreshedAt = "";
     private bool _loaded;
+    private bool _quit;
     private int _lastClickRow = -1;
     private long _lastClickAt;
 
     /// <summary>Период автообновления, мс (0 — только вручную; сейчас нигде не включено).</summary>
     protected virtual int AutoRefreshMs => 0;
+
+    /// <summary>
+    /// Просит цикл экрана завершиться (выход из приложения). Вместо Environment.Exit:
+    /// тот минует finally в Program.Main, и терминал остаётся с включённой мышью
+    /// (?1000h) в альтернативном буфере — колесо и клики перестают работать после выхода.
+    /// </summary>
+    protected void Quit() => _quit = true;
     protected abstract DataTable.Column[] Columns { get; }
     protected abstract string MakeTitle(int count);
+    /// <summary>Имя экрана для заголовка окна терминала («Кластеры», «Сеансы») —
+    /// чистый текст, без ANSI-разметки (MakeTitle отдаёт разметку кадра).</summary>
+    protected abstract string ScreenName { get; }
     /// <summary>Загружает элементы (блокирующий вызов rac); кидает RacException.</summary>
     protected abstract List<T> LoadItems();
     protected abstract string[] ToRow(T item, bool selected);
@@ -71,10 +82,14 @@ internal abstract class ListScreen<T>
 
         while (true)
         {
+            if (_quit)
+                return;
+
             // ресайз во время блокирующей загрузки: без этого кадр рисовался под старый размер
             UiSize.Sync();
             var ordered = Ordered;
             Paint();
+            ScreenBuffer.SetTitle($"1cAdmin — {ScreenName} · {ordered.Count}");
             var timeout = _statusUntil > 0 ? 1000 : -1;
             var input = Interactive.WaitInputOrResize(() => { Painter.Invalidate(); Paint(); }, timeout);
 

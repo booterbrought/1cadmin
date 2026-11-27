@@ -29,6 +29,8 @@ internal sealed class ConnectionsScreen : ListScreen<ConnectionInfo>
     protected override string LoadingText => "Загрузка соединений…";
     protected override string ItemKey(ConnectionInfo item) => item.Id;
 
+    protected override string ScreenName => "Соединения";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint($"  › Соединения  — {count}");
 

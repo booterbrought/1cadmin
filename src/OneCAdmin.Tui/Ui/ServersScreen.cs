@@ -27,6 +27,8 @@ internal sealed class ServersScreen : ListScreen<EntityInfo>
     protected override string LoadingText => "Загрузка серверов…";
     protected override string ItemKey(EntityInfo item) => item.Id;
 
+    protected override string ScreenName => "Рабочие серверы";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint($"  › Рабочие серверы  — {count}");
 

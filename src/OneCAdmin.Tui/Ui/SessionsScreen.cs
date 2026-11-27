@@ -38,6 +38,8 @@ internal class SessionsScreen : ListScreen<SessionInfo>
     protected override string LoadingText => "Загрузка сеансов…";
     protected override string ItemKey(SessionInfo item) => item.Id;
 
+    protected override string ScreenName => "Сеансы";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint(" › Сеансы") +
         (_infobaseName is null ? "" : " " + Theme.Fg(Theme.Accent, _infobaseName)) +

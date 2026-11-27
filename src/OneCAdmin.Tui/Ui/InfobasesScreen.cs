@@ -31,6 +31,8 @@ internal class InfobasesScreen : ListScreen<InfobaseInfo>
     protected override string LoadingText => "Загрузка баз…";
     protected override string ItemKey(InfobaseInfo item) => item.Id;
 
+    protected override string ScreenName => "Информационные базы";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint($"  › Информационные базы  — {count}");
 

@@ -31,6 +31,8 @@ internal sealed class ProcessesScreen : ListScreen<ProcessInfo>
     protected override string LoadingText => "Загрузка процессов…";
     protected override string ItemKey(ProcessInfo item) => item.Id;
 
+    protected override string ScreenName => "Рабочие процессы";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint($"  › Рабочие процессы  — {count}");
 

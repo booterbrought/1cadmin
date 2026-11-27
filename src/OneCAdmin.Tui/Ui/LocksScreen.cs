@@ -27,6 +27,8 @@ internal class LocksScreen : ListScreen<EntityInfo>
     protected override string EmptyText => "— нет блокировок —";
     protected override string LoadingText => "Загрузка блокировок…";
 
+    protected override string ScreenName => "Блокировки";
+
     protected override string MakeTitle(int count) =>
         Theme.Header(_ctx.ClusterName) + Theme.Faint($"  › Блокировки  — {count}");
 

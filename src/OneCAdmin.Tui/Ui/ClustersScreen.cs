@@ -40,6 +40,8 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
     protected override string LoadingText => "";
     protected override string ItemKey(ClusterConnection c) => c.Name + "|" + c.AgentHost + "|" + c.AgentPort;
 
+    protected override string ScreenName => "Кластеры";
+
     protected override string MakeTitle(int count) =>
         Theme.Header("◆ 1cAdmin") + Theme.Faint($"   кластеры  — {count}");
 
@@ -86,7 +88,7 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
                     DeleteCluster(current);
                 break;
             case ConsoleKey.Q:
-                Environment.Exit(0);
+                Quit();
                 break;
         }
     }

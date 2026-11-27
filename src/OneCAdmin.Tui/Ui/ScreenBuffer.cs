@@ -7,6 +7,25 @@ internal static class ScreenBuffer
 {
     public static void ShowCursor() => Console.Out.Write("\x1b[?25h");
 
+    private static string? _lastTitle;
+
+    /// <summary>Заголовок окна терминала (OSC 0). Пишется только при изменении —
+    /// кадры перерисовываются часто, а заголовок меняется редко.</summary>
+    public static void SetTitle(string title)
+    {
+        if (_lastTitle == title)
+            return;
+        _lastTitle = title;
+        Console.Out.Write($"\x1b]0;{title}\x07");
+    }
+
+    /// <summary>Сохраняет текущий заголовок (стек, xterm 22;0t) — перед установкой своего;
+    /// терминалы без поддержки стека просто игнорируют и заголовок останется нашим.</summary>
+    public static void PushTitle() => Console.Out.Write("\x1b[22;0t");
+
+    /// <summary>Восстанавливает сохранённый заголовок (xterm 23;0t).</summary>
+    public static void PopTitle() => Console.Out.Write("\x1b[23;0t");
+
     /// <summary>
     /// Альтернативный экранный буфер (как у vim/htop): без прокрутки и скроллбэка.
     /// Пока приложение рисует в основном буфере, любое смещение вида (колесо мыши,

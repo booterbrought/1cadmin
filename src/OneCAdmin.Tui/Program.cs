@@ -32,14 +32,20 @@ internal static class Program
         ScreenBuffer.EnableVirtualTerminal();
 
         // Исходный режим консоли: лечим VT-ввод, оставшийся от незавершённого запуска,
-        // и гарантируем восстановление при любом выходе.
+        // и гарантируем восстановление при любом выходе — включая Ctrl+C и
+        // Environment.Exit (они минуют finally, поэтому полный сброс терминала —
+        // мышь, альт-буфер, курсор — живёт в ProcessExit; повторный вызов безопасен).
         Interactive.CaptureBaseMode();
         Console.CancelKeyPress += (_, e) =>
         {
             e.Cancel = true;
             Environment.Exit(0);
         };
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Interactive.RestoreBaseMode();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RestoreTerminal();
+
+        // Заголовок терминала: сохранить исходный, поставить свой; при выходе — вернуть.
+        ScreenBuffer.PushTitle();
+        ScreenBuffer.SetTitle("1cAdmin");
 
         // Весь интерфейс — собственный (таблицы + попапы), поэтому мышь и VT-ввод
         // включаются один раз на всё время работы.
@@ -59,10 +65,19 @@ internal static class Program
         }
         finally
         {
-            ScreenBuffer.DisableMouse();
-            ScreenBuffer.LeaveAlternateScreen();
-            ScreenBuffer.ShowCursor();
-            Interactive.RestoreBaseMode();
+            RestoreTerminal();
         }
+    }
+
+    /// <summary>Возвращает терминал в исходное состояние: гасит режим мыши (?1000l/?1006l),
+    /// иначе колесо и клики перестают работать после выхода; восстанавливает курсор,
+    /// основной экранный буфер и заголовок окна; возвращает Win32-режимы консоли.</summary>
+    private static void RestoreTerminal()
+    {
+        ScreenBuffer.DisableMouse();
+        ScreenBuffer.ShowCursor();
+        ScreenBuffer.LeaveAlternateScreen();
+        ScreenBuffer.PopTitle();
+        Interactive.RestoreBaseMode();
     }
 }
