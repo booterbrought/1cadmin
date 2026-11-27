@@ -63,7 +63,8 @@ jobs:
 
       - name: Build deb
         if: matrix.rid == 'linux-x64'
-        run: tools/make-deb.sh publish/linux-x64/1cadmin "$VERSION" dist
+        # bash — независимо от exec-бита после checkout на Windows
+        run: bash tools/make-deb.sh publish/linux-x64/1cadmin "$VERSION" dist
 
       - name: Stage artifacts
         shell: bash
