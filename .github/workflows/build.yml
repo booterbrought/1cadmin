@@ -89,6 +89,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # без checkout у gh нет .git — не определить репозиторий
+      - uses: actions/checkout@v4
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -112,6 +115,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # без checkout у gh/git нет .git — не определить репозиторий
+      - uses: actions/checkout@v4
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
