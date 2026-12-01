@@ -5,6 +5,12 @@ namespace OneCAdmin.Tui.Ui;
 /// <summary>Форматирование значений и тексты интерфейса.</summary>
 internal static class UiText
 {
+    /// <summary>Ошибка несовпадения версии ras с версией кластера — повод подобрать
+    /// платформу заново (сервер мог обновиться; сохранённая версия больше не годится).
+    /// Текст из ras («Различаются версии клиента и сервера (8.3.27 - 8.3.17)»).</summary>
+    public static bool IsVersionMismatch(string message) =>
+        message.Contains("Различаются версии", StringComparison.Ordinal);
+
     public static string FormatTime(string iso)
     {
         if (DateTime.TryParse(iso, out var value))

@@ -104,3 +104,28 @@ jobs:
           --title "1cAdmin $GITHUB_REF_NAME"
           --generate-notes
           release/*
+
+  # Катящийся prerelease «dev»: пересоздаётся на каждый пуш в master.
+  # Настоящие релизы — по тегам v* (см. release выше).
+  dev-release:
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 1cadmin-*
+          merge-multiple: true
+          path: release
+
+      - name: Update rolling dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dev --yes || true
+          git push origin :refs/tags/dev || true
+          gh release create dev --target "$GITHUB_SHA" --prerelease \
+            --title "dev — последняя автосборка" \
+            --notes "Автосборка master: коммит [$GITHUB_SHA](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)." \
+            release/*

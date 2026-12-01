@@ -349,6 +349,14 @@ internal abstract class ListScreen<T>
         Painter.Paint(RenderFrame());
     }
 
+    /// <summary>Гасит статус-строку (после блокирующих операций — иначе прежний текст
+    /// висит, например «Подключение к кластеру…» после выхода из кластера).</summary>
+    protected void ClearStatus()
+    {
+        Status("");
+        Painter.Paint(RenderFrame());
+    }
+
     protected void Show(Dialog dialog) => DialogHost.Show(dialog, RenderFrame, Painter.Paint);
 
     protected void ShowMessage(string title, string body, DialogKind kind = DialogKind.Info) =>

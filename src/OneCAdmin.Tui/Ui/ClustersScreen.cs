@@ -95,6 +95,19 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
 
     private void OpenCluster(ClusterConnection connection)
     {
+        try
+        {
+            OpenClusterCore(connection);
+        }
+        finally
+        {
+            // выход из кластера или ошибка: не оставлять в статусе «Подключение к кластеру…»
+            ClearStatus();
+        }
+    }
+
+    private void OpenClusterCore(ClusterConnection connection)
+    {
         var platform = _platforms.FirstOrDefault(p => p.ToString() == connection.PlatformVersion);
         if (platform is null)
         {
@@ -109,9 +122,7 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
                 return;
             }
             // запоминаем найденную версию, чтобы не подбирать её при каждом входе
-            var original = connection;
-            connection = connection with { PlatformVersion = platform.ToString() };
-            Replace(original, connection);
+            connection = SavePlatformVersion(connection, platform);
         }
 
         ShowStatus("Подключение к кластеру…");
@@ -128,6 +139,21 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
             ctx.ClusterId = clusters[0].Id;
             ctx.ClusterName = clusters[0].Name;
         }
+        catch (RacException ex) when (UiText.IsVersionMismatch(ex.Message))
+        {
+            // сервер обновился — сохранённая версия ras больше не подходит: подбираем заново
+            ctx.Provider.Dispose();
+            ShowStatus("Версия сервера изменилась — подбираем платформу заново…");
+            platform = RacVersionProbe.Probe(connection, _platforms);
+            if (platform is null)
+            {
+                ShowError(ex);
+                return;
+            }
+            connection = SavePlatformVersion(connection, platform);
+            OpenClusterCore(connection);   // повторная попытка уже с новой версией
+            return;
+        }
         catch (RacException ex)
         {
             ShowError(ex);
@@ -138,6 +164,14 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
         new HubScreen(ctx).Run();
         ctx.Provider.Dispose();
         Painter.Invalidate();
+    }
+
+    /// <summary>Запоминает подобранную версию в конфиге и возвращает соединение с ней.</summary>
+    private ClusterConnection SavePlatformVersion(ClusterConnection connection, PlatformInstallation platform)
+    {
+        var updated = connection with { PlatformVersion = platform.ToString() };
+        Replace(connection, updated);
+        return updated;
     }
 
     private void Replace(ClusterConnection original, ClusterConnection updated)
@@ -172,7 +206,7 @@ internal sealed class ClustersScreen : ListScreen<ClusterConnection>
 
         var name = Ask(title, "Название кластера", existing?.Name ?? "", required: true);
         if (name.Length == 0) return;
-        var host = Ask(title, "Адрес агента кластера (хост)", existing?.AgentHost ?? "localhost", required: true);
+        var host = Ask(title, "Адрес агента кластера (хост)", existing?.AgentHost ?? "", required: true);
         if (host.Length == 0) return;
         var port = Ask(title, "Порт агента кластера", (existing?.AgentPort ?? 1540).ToString(), numeric: true, required: true);
         if (port.Length == 0) return;
